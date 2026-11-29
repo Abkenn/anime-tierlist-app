@@ -5,13 +5,10 @@ import { layoutExportBoard } from '@/app/_lib/tierlist-export-layout';
 import type { TierlistDocument } from '@/app/_lib/tierlist-sync';
 import { PreviewBoardSurface } from './preview-board-surface';
 
-it('overlays branding on the last row without repeating it on dragged fragments', () => {
+it('renders the web preview and dragged fragments without branding', () => {
   const board = layoutExportBoard({ version: 1, imageMode: 'natural', ranks: ['S'], items: [] });
   const { container, rerender } = render(<PreviewBoardSurface {...board} mode="natural" />);
-  const label = container.querySelector('svg > g:last-child text');
-  expect(label?.textContent).toBe('anime-tierlist.com');
-  expect(Number(label?.getAttribute('y'))).toBeLessThan(board.height);
-  expect(label?.parentElement?.getAttribute('pointer-events')).toBe('none');
+  expect(container.textContent).not.toContain('anime-tierlist.com');
   rerender(
     <PreviewBoardSurface
       {...board}
@@ -67,16 +64,10 @@ it('lets posters paint without waiting for React loading-state updates', () => {
       {...layoutExportBoard(document)}
       mode="natural"
       pendingIds={new Set(['S'])}
-      priorityIds={new Set(['S'])}
     />,
   );
   const parsed = new DOMParser().parseFromString(markup, 'text/html');
-  expect(parsed.querySelector('image[href="/poster-S.jpg"]')?.getAttribute('fetchpriority')).toBe(
-    'high',
-  );
-  expect(parsed.querySelector('image[href="/poster-A.jpg"]')?.hasAttribute('fetchpriority')).toBe(
-    false,
-  );
+  expect(parsed.querySelector('image[fetchpriority]')).toBeNull();
   expect(
     parsed
       .querySelector('image[href="/poster-S.jpg"]')

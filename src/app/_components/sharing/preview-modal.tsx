@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react';
 import { usePreviewReturn } from '@/app/_hooks/use-preview-return';
+import { CommunityPreviewArrows } from './community-preview-arrows';
 
 type PreviewParams = Promise<{ shareId: string }>;
 
@@ -131,6 +132,9 @@ export const PreviewModal = ({
               <Dialog.Title className="text-sm font-medium">Tierlist preview</Dialog.Title>
 
               <div className="flex items-center gap-1">
+                <Suspense fallback={null}>
+                  <CommunityPreviewArrows params={params} />
+                </Suspense>
                 {!expanded && (
                   <Suspense
                     fallback={

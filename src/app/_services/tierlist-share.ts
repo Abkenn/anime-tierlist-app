@@ -1,7 +1,7 @@
 import { tierlistShareIdPattern, tierlistShareVersion } from '@/app/_lib/tierlist-share-id';
 import 'server-only';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { cacheLife, cacheTag, updateTag } from 'next/cache';
+import { cacheLife, cacheTag, revalidateTag, updateTag } from 'next/cache';
 import { after, connection } from 'next/server';
 import { createTierlistOwner } from '@/app/_data/mutations/tierlist';
 import { publishTierlistSnapshot } from '@/app/_data/mutations/tierlist-share';
@@ -36,6 +36,24 @@ const previewFingerprint = (revision: number, document: TierlistDocument) => {
     .digest('hex');
 
   return `v${revision}.${previewFormat}:${digest}`;
+};
+
+export const refreshLinkedGalleryPreview = async (owner: {
+  id: string;
+  revision: number;
+  document: unknown;
+}) => {
+  const document = publicDocument(owner.document);
+  const share = await publishTierlistSnapshot({
+    id: randomBytes(12).toString('base64url'),
+    ownerId: owner.id,
+    revision: owner.revision,
+    fingerprint: previewFingerprint(owner.revision, document),
+    document,
+  });
+  if (share) {
+    revalidateTag(`tierlist-share:${share.id}`, { expire: 0 });
+  }
 };
 
 const findPublishedTierlistPreview = async (ownerId: string, fingerprint: string) => {
@@ -144,6 +162,25 @@ export const prepareTierlistShare = async (input: {
 export const publishTierlist = async (input: { ownerId: string; revision: number }) => {
   await limitSeedAccess();
   await requireTierlistOwner(input.ownerId);
+  const preview = await publishLatestTierlistPreview(input);
+
+  if (env.BLOB_READ_WRITE_TOKEN) {
+    after(async () => {
+      try {
+        await getTierlistPng(preview.id);
+      } catch (error) {
+        console.error('Unable to prepare the shared tierlist PNG.', error);
+      }
+    });
+  }
+
+  return preview;
+};
+
+export const publishLatestTierlistPreview = async (input: {
+  ownerId: string;
+  revision: number;
+}) => {
   const owner = await findOwnerById(input.ownerId);
   if (!owner || owner.revision !== input.revision) {
     throw new TierlistAccessError(
@@ -160,21 +197,15 @@ export const publishTierlist = async (input: { ownerId: string; revision: number
   const share = await publishTierlistSnapshot({
     id: randomBytes(12).toString('base64url'),
     ownerId: owner.id,
+    revision: owner.revision,
     fingerprint,
     document,
   });
+  if (!share) {
+    throw new TierlistAccessError('invalid', 'Your tierlist changed. Try again.');
+  }
 
   updateTag(`tierlist-share:${share.id}`);
-
-  if (env.BLOB_READ_WRITE_TOKEN) {
-    after(async () => {
-      try {
-        await getTierlistPng(share.id);
-      } catch (error) {
-        console.error('Unable to prepare the shared tierlist PNG.', error);
-      }
-    });
-  }
 
   return { id: share.id, version: tierlistShareVersion(share.fingerprint) };
 };

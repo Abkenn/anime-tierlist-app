@@ -63,7 +63,7 @@ const linePaths = (font: Font, line: TextLine) => {
 
 export const renderExportTextPaths = async (
   document: TierlistDocument,
-  watermarkColor: HexColor = mark.color,
+  watermarkColor: HexColor | false = mark.color,
 ) => {
   const font = await loadFont();
   const board = layoutExportBoard(document);
@@ -122,6 +122,10 @@ export const renderExportTextPaths = async (
       return `<g fill="${row.textColor}">${rank}</g>${posters}`;
     })
     .join('');
+  if (watermarkColor === false) {
+    return content;
+  }
+
   const watermark = linePaths(await loadWatermarkFont(), {
     text: mark.text,
     x: mark.x + mark.width / 2,

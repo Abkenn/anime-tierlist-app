@@ -1,6 +1,8 @@
 import 'server-only';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { after } from 'next/server';
 import { createTierlistOwner, saveTierlistOwner } from '@/app/_data/mutations/tierlist';
+import { refreshesLinkedGalleryPreview } from '@/app/_data/queries/community-owners';
 import { findGoogleAccountByOwner } from '@/app/_data/queries/google-account';
 import { findOwnerById, findOwnerBySeedHash } from '@/app/_data/queries/tierlist';
 import {
@@ -16,6 +18,7 @@ import {
   requireTierlistOwner,
   TierlistAccessError,
 } from './tierlist-identity';
+import { refreshLinkedGalleryPreview } from './tierlist-share';
 
 const toRemote = (owner: { id: string; revision: number; document: unknown }): RemoteTierlist => ({
   ownerId: owner.id,
@@ -122,6 +125,11 @@ export const saveSeedTierlist = async (input: {
   });
 
   if (owner) {
+    if (refreshesLinkedGalleryPreview(owner.id)) {
+      after(async () => {
+        await refreshLinkedGalleryPreview(owner);
+      });
+    }
     return { status: 'saved' as const, tierlist: toRemote(owner) };
   }
 

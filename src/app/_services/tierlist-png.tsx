@@ -10,7 +10,21 @@ import { boardWatermarkColor, watermarkPosters } from '@/app/_lib/watermark-cont
 import { embedExportPoster } from './export-poster';
 import { renderExportTextPaths } from './export-text-paths';
 
-export const renderTierlistPng = async (document: TierlistDocument) => {
+export const renderTierlistPng = async (
+  sourceDocument: TierlistDocument,
+  variant: 'export' | 'thumbnail' = 'export',
+) => {
+  const document =
+    variant === 'thumbnail' && sourceDocument.items.length > 300
+      ? {
+          ...sourceDocument,
+          items: sourceDocument.ranks
+            .flatMap((rank) =>
+              sourceDocument.items.filter((item) => item.rank === rank).slice(0, 12),
+            )
+            .slice(0, 150),
+        }
+      : sourceDocument;
   const board = layoutExportBoard(document);
   const sources = [
     ...new Set(document.items.flatMap((item) => (item.image ? [item.image.src] : []))),
@@ -22,11 +36,13 @@ export const renderTierlistPng = async (document: TierlistDocument) => {
       item.title && usesAutomaticTitleColor(item.title) && item.image ? [item.image.src] : [],
     ),
   );
-  watermarkPosters({ ...board, mode: document.imageMode }).forEach(({ item }) => {
-    if (item.image) {
-      automaticSources.add(item.image.src);
-    }
-  });
+  if (variant === 'export') {
+    watermarkPosters({ ...board, mode: document.imageMode }).forEach(({ item }) => {
+      if (item.image) {
+        automaticSources.add(item.image.src);
+      }
+    });
+  }
   let next = 0;
   const worker = async () => {
     while (next < sources.length) {
@@ -71,16 +87,12 @@ export const renderTierlistPng = async (document: TierlistDocument) => {
     }),
   };
   const { prelude } = await prerender(
-    <PreviewBoardSurface
-      {...layoutExportBoard(printable)}
-      mode={printable.imageMode}
-      watermark={false}
-    />,
+    <PreviewBoardSurface {...layoutExportBoard(printable)} mode={printable.imageMode} />,
   );
   const markup = await new Response(prelude).text();
   const outlines = await renderExportTextPaths(
     printable,
-    boardWatermarkColor({ ...board, mode: document.imageMode }, samples),
+    variant === 'export' && boardWatermarkColor({ ...board, mode: document.imageMode }, samples),
   );
   const withoutText = markup.replace(/<text\b[^>]*>[\s\S]*?<\/text>/gu, '');
   const end = withoutText.lastIndexOf('</svg>');
@@ -92,8 +104,9 @@ export const renderTierlistPng = async (document: TierlistDocument) => {
       .replace(/(<svg[^>]*?)width="[^"]*"/u, `$1width="${output.width}"`)
       .replace(/(<svg[^>]*?)height="[^"]*"/u, `$1height="${output.height}"`),
   );
-  let width = output.width;
-  let height = output.height;
+  const scale = variant === 'thumbnail' ? Math.min(1, 640 / output.width, 400 / output.height) : 1;
+  let width = Math.max(1, Math.round(output.width * scale));
+  let height = Math.max(1, Math.round(output.height * scale));
   let png: Buffer;
   do {
     png = await sharp(input)

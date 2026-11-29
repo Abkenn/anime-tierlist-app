@@ -198,6 +198,19 @@ it('keeps an offline account draft without syncing it and restores the device wh
   await waitFor(() => expect(result.current.storage.seed).toBe(device.seed));
 });
 
+it('consumes the OAuth state mismatch and keeps unrelated URL state', async () => {
+  window.history.replaceState(null, '', '/?error=state_mismatch&profile=local#board');
+  try {
+    const { result } = renderHook(() => useTierlistAccount(), { wrapper });
+    await waitFor(() => expect(result.current.error).toContain('Please try again.'));
+    expect(result.current.accountOpen).toBe(true);
+    expect(window.location.search).toBe('?profile=local');
+    expect(window.location.hash).toBe('#board');
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+});
+
 it('keeps an explicitly chosen local copy open while preserving Google sign-in', async () => {
   window.history.replaceState(null, '', '/?profile=local');
   mocks.session.data = { user: { id: 'google-user' } };

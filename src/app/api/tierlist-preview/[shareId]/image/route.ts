@@ -9,16 +9,27 @@ export const GET = async (
 ) => {
   try {
     const { shareId } = await params;
-    const image = await getTierlistPng(shareId);
+    const query = new URL(request.url).searchParams;
+    const thumbnail = query.has('thumbnail') && !query.has('download');
+    const image = thumbnail
+      ? await getTierlistPng(shareId, 'thumbnail')
+      : await getTierlistPng(shareId);
     if (!image) {
       return new Response('Tierlist not found.', { status: 404 });
     }
     if (image.status === 'generated') {
+      const versionedThumbnail =
+        thumbnail &&
+        'fingerprint' in image &&
+        typeof image.fingerprint === 'string' &&
+        query.get('v') === tierlistShareVersion(image.fingerprint);
       return new Response(new Uint8Array(image.png), {
         headers: {
           'Content-Type': 'image/png',
-          'Cache-Control': 'public, max-age=60',
-          'Content-Disposition': new URL(request.url).searchParams.has('download')
+          'Cache-Control': versionedThumbnail
+            ? 'public, max-age=604800, s-maxage=2592000'
+            : 'public, max-age=60',
+          'Content-Disposition': query.has('download')
             ? 'attachment; filename="tierlist.png"'
             : 'inline',
         },

@@ -3,6 +3,7 @@ import { tierlistShareIdPattern } from '@/app/_lib/tierlist-share-id';
 import { env } from '@/env';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { cacheLife, cacheTag } from 'next/cache';
 import { consumeTierlistRateLimit } from '@/app/_data/mutations/tierlist';
 import {
   claimTierlistPng,
@@ -13,7 +14,26 @@ import { findTierlistShare } from '@/app/_data/queries/tierlist-share';
 import { tierlistDocumentSchema } from '@/app/_lib/tierlist-sync';
 import { renderTierlistPng } from './tierlist-png';
 
-export const getTierlistPng = async (slug: string) => {
+const renderCachedThumbnail = async (id: string, fingerprint: string, document: unknown) => {
+  'use cache';
+  cacheLife('weeks');
+  cacheTag(`tierlist-thumbnail:${id}:${fingerprint}`);
+
+  const allowed = await consumeTierlistRateLimit({
+    id: `tierlist-thumbnail:${id}`,
+    limit: 12,
+    windowMs: 3_600_000,
+  });
+  if (!allowed) {
+    throw new Error('Image generation is temporarily limited.');
+  }
+
+  return new Uint8Array(
+    await renderTierlistPng(tierlistDocumentSchema.parse(document), 'thumbnail'),
+  );
+};
+
+export const getTierlistPng = async (slug: string, variant: 'export' | 'thumbnail' = 'export') => {
   if (!tierlistShareIdPattern.test(slug)) {
     return null;
   }
@@ -25,6 +45,13 @@ export const getTierlistPng = async (slug: string) => {
   if (!share) {
     return null;
   }
+  if (variant === 'thumbnail') {
+    return {
+      status: 'generated' as const,
+      png: await renderCachedThumbnail(id, share.fingerprint, share.document),
+      fingerprint: share.fingerprint,
+    };
+  }
   const generate = async () => {
     const allowed = await consumeTierlistRateLimit({
       id: `tierlist-png:${id}`,
@@ -35,7 +62,8 @@ export const getTierlistPng = async (slug: string) => {
       throw new Error('Image generation is temporarily limited.');
     }
 
-    return renderTierlistPng(tierlistDocumentSchema.parse(share.document));
+    const document = tierlistDocumentSchema.parse(share.document);
+    return renderTierlistPng(document);
   };
   if (!env.BLOB_READ_WRITE_TOKEN) {
     return { status: 'generated' as const, png: await generate() };

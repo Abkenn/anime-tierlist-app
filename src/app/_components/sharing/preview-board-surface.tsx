@@ -7,8 +7,7 @@ import {
   exportPosterSize,
   exportTitle,
 } from '@/app/_lib/tierlist-export-layout';
-import type { HexColor, TierImageMode } from '@/app/_types/tierlist.types';
-import { PreviewWatermark } from './preview-watermark';
+import type { TierImageMode } from '@/app/_types/tierlist.types';
 
 type PreviewBoardSurfaceProps = {
   rows: ExportRow[];
@@ -16,11 +15,8 @@ type PreviewBoardSurfaceProps = {
   height: number;
   mode: TierImageMode;
   visibleIds?: ReadonlySet<string>;
-  priorityIds?: ReadonlySet<string>;
   frame?: { x: number; y: number; width: number; height: number };
   clipPrefix?: string;
-  watermark?: boolean;
-  watermarkColor?: HexColor;
   pendingIds?: ReadonlySet<string>;
   onPosterSettled?: (source: string) => void;
 };
@@ -31,13 +27,10 @@ export const PreviewBoardSurface = ({
   height,
   mode,
   visibleIds,
-  priorityIds,
   frame,
   clipPrefix = '',
   pendingIds,
   onPosterSettled,
-  watermark = !frame,
-  watermarkColor,
 }: PreviewBoardSurfaceProps) => {
   const board = { rows, width, height };
 
@@ -122,7 +115,6 @@ export const PreviewBoardSurface = ({
                           visibleIds ? posterDisplaySource(box.item.image.src) : box.item.image.src
                         }
                         crossOrigin={posterCrossOrigin(box.item.image.src)}
-                        {...(priorityIds?.has(box.item.id) ? { fetchPriority: 'high' } : {})}
                         onLoad={
                           onPosterSettled && source ? () => onPosterSettled(source) : undefined
                         }
@@ -168,8 +160,6 @@ export const PreviewBoardSurface = ({
           })}
         </g>
       ))}
-
-      {watermark && <PreviewWatermark height={height} color={watermarkColor} />}
     </svg>
   );
 };

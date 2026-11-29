@@ -5,17 +5,22 @@ import { db } from '@/prisma/db';
 type PublishInput = {
   id: string;
   ownerId: string;
+  revision: number;
   fingerprint: string;
   document: TierlistDocument;
 };
 
 export const publishTierlistSnapshot = (input: PublishInput) =>
   db.transaction(async (tx) => {
-    await tx.query(
-      db.raw.sql`SELECT id FROM "TierlistOwner" WHERE id = ${input.ownerId} FOR UPDATE`
+    const [owner] = await tx.query(
+      db.raw
+        .sql`SELECT id FROM "TierlistOwner" WHERE id = ${input.ownerId} AND revision = ${input.revision} FOR UPDATE`
         .returnsRow({ id: 'pg/text@1' })
         .build(),
     );
+    if (!owner) {
+      return null;
+    }
     const existing = await tx.orm.public.TierlistShare.where({
       ownerId: input.ownerId,
     }).first();
@@ -35,5 +40,6 @@ export const publishTierlistSnapshot = (input: PublishInput) =>
       return updated;
     }
 
-    return tx.orm.public.TierlistShare.create(input);
+    const { revision: _revision, ...snapshot } = input;
+    return tx.orm.public.TierlistShare.create(snapshot);
   });

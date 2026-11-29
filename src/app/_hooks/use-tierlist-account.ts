@@ -375,15 +375,20 @@ export const useTierlistAccount = (initialAccount?: Promise<AccountSnapshot>) =>
 
   const completeGoogleSignIn = useEffectEvent(async (userId: string | null) => {
     setAccountVerified(false);
-    const result = new URL(window.location.href).searchParams.get('google');
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get('google');
+    const googleFailed = result === 'failed' || url.searchParams.get('error') === 'state_mismatch';
 
-    if (result) {
-      const url = new URL(window.location.href);
+    if (url.searchParams.has('google') || googleFailed) {
       url.searchParams.delete('google');
+      if (googleFailed) {
+        url.searchParams.delete('error');
+        url.searchParams.delete('error_description');
+      }
       window.history.replaceState(null, '', url);
     }
 
-    if (result === 'failed') {
+    if (googleFailed) {
       setAccountOpen(true);
       setError('Google sign-in was cancelled or could not be completed. Please try again.');
       setResolvedUserId(userId);
@@ -392,7 +397,7 @@ export const useTierlistAccount = (initialAccount?: Promise<AccountSnapshot>) =>
     }
 
     try {
-      const localProfile = new URL(window.location.href).searchParams.get('profile') === 'local';
+      const localProfile = url.searchParams.get('profile') === 'local';
       const fromServer = initial?.status === 'ready' && initial.userId === userId;
       if (session.error && !fromServer && !localProfile) {
         throw new Error('Unable to check your account right now.');
