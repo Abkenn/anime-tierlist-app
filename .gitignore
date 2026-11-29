@@ -16,9 +16,11 @@ next-env.d.ts
 # Tests
 /e2e/*
 !/e2e/homepage-startup.spec.ts
+!/e2e/tierlist-management.spec.ts
 /coverage/
 /test-results/
 /playwright-report/
+/debug-storybook*.log
 
 # Secrets (keep the example)
 .env*

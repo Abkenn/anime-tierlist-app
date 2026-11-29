@@ -48,7 +48,27 @@ it('uses anonymous CORS on CDN posters while preserving custom URLs', () => {
   expect(render('https://custom.example/poster.jpg')).not.toMatch(/crossorigin/iu);
 });
 
-it('reveals cached natural posters after remount even without an SVG load event', async () => {
+it('does not eagerly fetch untrimmed posters behind native lazy loading', () => {
+  const resource = vi.spyOn(window, 'Image');
+  try {
+    render(
+      <TierItemImage
+        image={{ src: '/offscreen.jpg', width: 600, height: 900, alt: 'Offscreen poster' }}
+        mode="natural"
+        crop={{ x: 0.5, y: 0.5 }}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Offscreen poster' })).toHaveAttribute(
+      'loading',
+      'lazy',
+    );
+    expect(resource).not.toHaveBeenCalled();
+  } finally {
+    resource.mockRestore();
+  }
+});
+
+it('reveals cached trimmed posters after remount even without an SVG load event', async () => {
   const NativeImage = window.Image;
   const imageConstructor = vi.spyOn(window, 'Image').mockImplementation(
     class extends NativeImage {
@@ -73,6 +93,7 @@ it('reveals cached natural posters after remount even without an SVG load event'
         }}
         mode="natural"
         crop={{ x: 0.5, y: 0.5 }}
+        trim={{ left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 }}
         onReady={onReady}
       />,
     );

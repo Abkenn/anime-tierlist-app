@@ -49,7 +49,7 @@ export const TierItemImage = ({
   }
 
   useEffect(() => {
-    if (mode !== 'natural') {
+    if (mode !== 'natural' || !trimmed) {
       return;
     }
     // SVG load events can precede React's commit during a cached/concurrent
@@ -85,7 +85,7 @@ export const TierItemImage = ({
       resource.onload = null;
       resource.onerror = null;
     };
-  }, [image.src, mode, source, priority]);
+  }, [image.src, mode, source, priority, trimmed]);
 
   const placeholderClass = cn('relative block size-full', loading && showPlaceholder && 'bg-muted');
 

@@ -4,7 +4,7 @@ import { useArgs } from 'storybook/preview-api';
 import { expect, fireEvent, waitFor, within } from 'storybook/test';
 import { aspectRatioTierItems } from '@/app/_components/tier-item/tier-image.fixtures';
 import { curatedAnimeImages } from '@/app/_lib/curated-anime';
-import { tierRanks } from '@/app/_lib/tier-ranks';
+import { defaultTierRanks, tierRanks } from '@/app/_lib/tier-ranks';
 import { TierBoardProvider } from '@/app/_providers/tier-board-provider';
 import type { TierImageMode, TierRank } from '@/app/_types/tierlist.types';
 import { TierBoard } from './tier-board';
@@ -94,6 +94,56 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+export const MobileAuto: Story = {
+  args: {
+    initialItems: Array.from({ length: 60 }, (_, index) => ({
+      id: `mobile-${index}`,
+      label: `Mobile anime ${index}`,
+      rank: index === 59 ? 'Watching' : defaultTierRanks[index % 9],
+      image: {
+        src: '/storybook/tier-portrait-2-3.svg',
+        width: 200,
+        height: 300,
+        alt: 'Mobile poster',
+      },
+    })),
+  },
+  decorators: [
+    (Story) => (
+      <div className="w-86 max-w-full">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole('radio', { name: 'Auto' })).toBeChecked();
+    const poster = await canvas.findByRole('button', { name: 'Item Mobile anime 0 in S+' });
+    await expect(canvas.findByLabelText('Edit Watching tier')).resolves.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Add anime to Watching' })).toBeInTheDocument();
+    await waitFor(() => expect(poster.getBoundingClientRect().height).toBeGreaterThanOrEqual(96));
+    const watching = canvas.getByRole('listitem', { name: 'Watching tier, 1 items' });
+    const label = watching.firstElementChild;
+    await waitFor(() =>
+      expect(
+        Math.abs(
+          (label?.getBoundingClientRect().height ?? 0) - poster.getBoundingClientRect().height,
+        ),
+      ).toBeLessThanOrEqual(4),
+    );
+    const lock = canvas.getByRole('button', { name: 'Lock positions' });
+    await userEvent.click(lock);
+    poster.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(poster).toHaveAccessibleName('Item Mobile anime 0 in S+');
+    await userEvent.click(lock);
+    poster.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(
+      canvas.findByRole('button', { name: 'Item Mobile anime 0 in S' }),
+    ).resolves.toBeInTheDocument();
+  },
 };
 
 export const AllVariants: Story = {

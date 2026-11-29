@@ -10,6 +10,24 @@ import {
 import { tierItemsAtom } from '@/app/_atoms/tierlist/items.atoms';
 import { useTierItems } from './use-tier-items';
 
+it('keeps mobile Auto posters large enough to edit, including crowded libraries', () => {
+  const store = createStore();
+  const { result } = renderHook(
+    () =>
+      useTierItems({
+        ranks: ['A', 'Watching'],
+        initialItems: Array.from({ length: 60 }, (_, index) => ({
+          id: `poster-${index}`,
+          label: `Anime ${index}`,
+          rank: 'A',
+        })),
+      }),
+    { wrapper: ({ children }: PropsWithChildren) => <Provider store={store}>{children}</Provider> },
+  );
+
+  expect(result.current.crowdedMinimum).toBe(6);
+});
+
 it('keeps the restoring shell stable while no row geometry is available', () => {
   const store = createStore();
   const { result, rerender } = renderHook(

@@ -21,10 +21,7 @@ export const useTierLabelLayout = ({ ref, label, editing }: TierLabelInput) => {
     if (!root || !text || editing) {
       return;
     }
-    if (
-      /^[A-FS][+−]?$/u.test(label) &&
-      root.clientWidth >= Number.parseFloat(getComputedStyle(root).fontSize) * 3
-    ) {
+    if (/^[A-FS][+−]?$/u.test(label)) {
       return;
     }
     let active = true;

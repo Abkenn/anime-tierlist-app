@@ -67,14 +67,8 @@ export const useViewportWindow = (content: RefObject<HTMLElement | null>) => {
       const next = {
         left: Math.floor(visible.left / 128) * 128 - 96,
         right: Math.ceil(visible.right / 128) * 128 + 96,
-        top: Math.max(
-          0,
-          Math.floor(visible.top / 128) * 128 -
-            (element.hasAttribute('data-compact-auto') ? 96 : 256),
-        ),
-        bottom:
-          Math.ceil(visible.bottom / 128) * 128 +
-          (element.hasAttribute('data-compact-auto') ? 96 : 256),
+        top: Math.max(0, Math.floor(visible.top / 128) * 128 - 256),
+        bottom: Math.ceil(visible.bottom / 128) * 128 + 256,
         visible,
         columns,
         rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),

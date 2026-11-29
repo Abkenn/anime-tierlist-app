@@ -16,7 +16,6 @@ type CrowdedPosterInput = Pick<PosterSizeInput, 'imageMode' | 'items'> & {
   capacity: number;
   ranks: string[];
   gap?: number;
-  compact?: boolean;
 };
 
 export const getCrowdedPosterMinimum = ({
@@ -25,9 +24,8 @@ export const getCrowdedPosterMinimum = ({
   capacity,
   ranks,
   gap,
-  compact = false,
 }: CrowdedPosterInput) => {
-  const baseline = compact ? Math.max(1, Math.min(3, capacity / 8)) : 6;
+  const baseline = 6;
   const groups = new Map<string, TierItemData[]>();
   items.forEach((item) => {
     const rank = ranks.includes(item.rank) ? item.rank : ranks[0];
@@ -50,10 +48,7 @@ export const getCrowdedPosterMinimum = ({
     ),
   );
 
-  return Math.max(
-    compact ? 1 : 2.75,
-    Math.floor(Math.min(baseline, baseline * Math.sqrt(2 / lines)) * 4) / 4,
-  );
+  return Math.max(4.5, Math.floor(Math.min(baseline, baseline * Math.sqrt(2 / lines)) * 4) / 4);
 };
 
 export const getAutoPosterWidth = ({ imageMode, items }: Omit<PosterSizeInput, 'mode'>) => {

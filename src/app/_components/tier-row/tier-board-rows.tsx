@@ -16,14 +16,7 @@ type TierBoardRowsProps = {
   restoring?: boolean;
   interaction: Pick<
     ReturnType<typeof useTierItems>,
-    | 'items'
-    | 'targetRank'
-    | 'visibleRank'
-    | 'lines'
-    | 'searchPosition'
-    | 'crowdedMinimum'
-    | 'crowdedMaximum'
-    | 'compactAuto'
+    'items' | 'targetRank' | 'visibleRank' | 'lines' | 'searchPosition' | 'crowdedMinimum'
   >;
 };
 
@@ -72,7 +65,6 @@ export const TierBoardRows = ({
         items: interaction.items,
         autoWidth,
         autoMinimum: interaction.crowdedMinimum,
-        autoMaximum: interaction.crowdedMaximum,
       });
 
   useLayoutEffect(() => {
@@ -109,7 +101,6 @@ export const TierBoardRows = ({
           <TierRow
             key={rank}
             rank={rank}
-            compact={interaction.compactAuto}
             active={interaction.targetRank === rank}
             fixedItemSize={layout === 'two-line' && !restoring}
             skeletonCount={

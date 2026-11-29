@@ -1,21 +1,16 @@
 import { cn } from 'cn';
 import { useAtomValue } from 'jotai';
 import { motion } from 'motion/react';
-import { type CSSProperties, lazy, Suspense } from 'react';
+import type { CSSProperties } from 'react';
 import { draggedRankAtom, rankOffsetsAtom } from '@/app/_atoms/tierlist/layout.atoms';
 import { tierColorClasses, tierColors } from '@/app/_lib/tier-colors';
 import { getRankOffset } from '@/app/_lib/tier-rank-drag';
 import type { TierRank } from '@/app/_types/tierlist.types';
-import { TierRankOverview } from './tier-rank-overview';
+import { TierRankLabel } from './tier-rank-label';
 import { TierRowSearch } from './tier-row-search';
-
-const TierRankLabel = lazy(async () => ({
-  default: (await import('./tier-rank-label')).TierRankLabel,
-}));
 
 type TierRowProps = {
   rank: TierRank;
-  compact?: boolean;
   active?: boolean;
   itemCount?: number;
   skeletonCount?: number;
@@ -26,7 +21,6 @@ type TierRowProps = {
 
 export const TierRow = ({
   rank,
-  compact = false,
   active = false,
   itemCount = 0,
   skeletonCount,
@@ -39,7 +33,7 @@ export const TierRow = ({
   const placeholder = (
     <div
       className={cn(
-        'relative flex min-h-(--tier-size,5rem) self-stretch items-center justify-center border-r border-ink p-2 text-graphite in-data-compact-auto:p-0',
+        'relative flex min-h-(--tier-size,5rem) self-stretch items-center justify-center border-r border-ink p-2 text-graphite',
         rank.length > 4 && 'min-h-[max(6rem,var(--tier-size,5rem))]',
         tierColorClasses[tierColors[rank] ?? 'stone'],
         rank.length > 4
@@ -67,13 +61,7 @@ export const TierRow = ({
     >
       {skeletonCount !== undefined && placeholder}
 
-      {skeletonCount === undefined && compact && <TierRankOverview rank={rank} />}
-
-      {skeletonCount === undefined && !compact && (
-        <Suspense fallback={placeholder}>
-          <TierRankLabel rank={rank} />
-        </Suspense>
-      )}
+      {skeletonCount === undefined && <TierRankLabel rank={rank} />}
 
       <div
         tabIndex={-1}
@@ -106,14 +94,9 @@ export const TierRow = ({
             )}
           </div>
         )}
-        {fixedItemSize &&
-          Array.from({ length: lines }, (_, index) => `slot-${index}`).map((slot) => (
-            <span key={slot} aria-hidden="true" />
-          ))}
+        {fixedItemSize && <span aria-hidden="true" />}
 
-        {skeletonCount === undefined && !compact && (
-          <TierRowSearch rank={rank} position={searchPosition} />
-        )}
+        {skeletonCount === undefined && <TierRowSearch rank={rank} position={searchPosition} />}
       </div>
     </motion.li>
   );
