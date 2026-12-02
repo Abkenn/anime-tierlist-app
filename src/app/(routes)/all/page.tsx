@@ -5,8 +5,10 @@ import { readCommunityPage } from '@/app/_services/community-gallery';
 import { CommunityGrid } from './community-grid';
 
 export const metadata = {
-  title: 'Community tierlists',
-  robots: { index: false, follow: false },
+  title: 'Community Anime Tierlists',
+  description: 'Browse anime tierlists made by the community.',
+  alternates: { canonical: '/all' },
+  robots: { index: true, follow: true },
 };
 
 const placeholderKeys = Array.from({ length: communityPageSize }, (_, index) => `tile-${index}`);

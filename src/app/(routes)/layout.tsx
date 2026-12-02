@@ -46,6 +46,15 @@ const RootLayout = ({ children, preview }: RootLayoutProps) => (
             </Suspense>
 
             <div className="flex items-center gap-3">
+              <nav aria-label="Primary">
+                <a
+                  href="/all"
+                  className="text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4"
+                >
+                  Community
+                </a>
+              </nav>
+
               <Suspense fallback={null}>
                 <OfflineStatus />
               </Suspense>
