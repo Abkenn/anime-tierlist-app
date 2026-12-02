@@ -35,18 +35,18 @@ const RootLayout = ({ children, preview }: RootLayoutProps) => (
       <ThemeProvider>
         <AppFrame className="flex h-full min-h-0 flex-col bg-background text-foreground">
           <header className="flex w-full shrink-0 items-center justify-between px-4 py-2 sm:px-8 lg:px-6">
-            <Suspense
-              fallback={
-                <Link href="/" className="text-xl tracking-tight text-foreground">
-                  Anime Tierlist
-                </Link>
-              }
-            >
-              <HomeLink />
-            </Suspense>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              <nav aria-label="Primary" className="flex flex-wrap items-center gap-x-4">
+                <Suspense
+                  fallback={
+                    <Link href="/" className="text-xl tracking-tight text-foreground">
+                      Anime Tierlist
+                    </Link>
+                  }
+                >
+                  <HomeLink />
+                </Suspense>
 
-            <div className="flex items-center gap-3">
-              <nav aria-label="Primary">
                 <a
                   href="/all"
                   className="text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4"
@@ -58,7 +58,9 @@ const RootLayout = ({ children, preview }: RootLayoutProps) => (
               <Suspense fallback={null}>
                 <OfflineStatus />
               </Suspense>
+            </div>
 
+            <div className="ml-3 shrink-0">
               <ThemeToggle />
             </div>
           </header>
