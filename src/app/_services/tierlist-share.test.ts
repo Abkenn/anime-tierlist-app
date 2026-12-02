@@ -245,7 +245,7 @@ it('keeps import history private when publishing a preview', async () => {
         },
       },
       malImport: {
-        username: 'Abkenn',
+        username: 'admin',
         importedAt: 1,
         catalog: [],
         posters: {},

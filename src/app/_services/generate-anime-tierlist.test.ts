@@ -74,7 +74,7 @@ it('imports more than 600 entries with batched requests, monotonic phase percent
   );
   const progress: AnimeImportProgress[] = [];
   const task = generateAnimeTierlist({
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: (value) => progress.push(value),
   });
@@ -101,13 +101,13 @@ it('imports more than 600 entries with batched requests, monotonic phase percent
 it('continues paginating beyond 5,000 entries rather than rejecting the profile', async () => {
   configure([entry(1), ...Array.from({ length: 5400 }, (_, index) => entry(index + 2, 'Movie'))]);
   const task = generateAnimeTierlist({
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: () => {},
   });
   await vi.runAllTimersAsync();
   expect((await task).completed).toBe(5401);
-  expect(api.list).toHaveBeenCalledWith({ username: 'Abkenn', offset: 5400 });
+  expect(api.list).toHaveBeenCalledWith({ username: 'admin', offset: 5400 });
   expect(api.anime).toHaveBeenCalledTimes(1);
 });
 
@@ -124,7 +124,7 @@ it('deduplicates cyclic season relationships and repeated entries without artifi
     },
   }));
   const task = generateAnimeTierlist({
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: () => {},
   });
@@ -139,7 +139,7 @@ it('cancels before issuing any server request', async () => {
   controller.abort();
   await expect(
     generateAnimeTierlist({
-      username: 'Abkenn',
+      username: 'admin',
       signal: controller.signal,
       onProgress: () => {},
     }),
@@ -150,7 +150,7 @@ it('cancels before issuing any server request', async () => {
 it('reuses saved relationships and poster lookups while honoring changed scores and removed entries', async () => {
   configure([entry(1), entry(2)]);
   const input = {
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: () => {},
   };
@@ -176,7 +176,7 @@ it('stops a provider that repeats a page instead of paginating forever', async (
   configure([entry(1)]);
   api.list.mockResolvedValue({ ok: true, value: [entry(1)] });
   const task = generateAnimeTierlist({
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: () => {},
   });
@@ -279,7 +279,7 @@ it('resumes failed generation without repeating completed pages or metadata batc
   });
   let checkpoint: import('@/app/_lib/anime-import-checkpoint').AnimeImportCheckpoint | undefined;
   const input = {
-    username: 'Abkenn',
+    username: 'admin',
     signal: new AbortController().signal,
     onProgress: () => {},
     onCheckpoint: async (

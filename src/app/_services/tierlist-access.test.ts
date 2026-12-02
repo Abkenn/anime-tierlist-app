@@ -9,8 +9,12 @@ const mocks = vi.hoisted(() => ({
   createOwner: vi.fn(),
   saveOwner: vi.fn(),
   createSession: vi.fn(),
+  after: vi.fn<(task: () => Promise<void>) => void>(),
+  refreshGalleryPreview: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({ after: mocks.after }));
+vi.mock('./tierlist-share', () => ({ refreshGalleryPreview: mocks.refreshGalleryPreview }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => ({ value: 'token' }), set: vi.fn() }),
   headers: async () => new Headers(),
@@ -60,6 +64,26 @@ beforeEach(() => {
 });
 
 describe('Google tierlist access separation', () => {
+  it('schedules an eligible board for the gallery as soon as its save succeeds', async () => {
+    mocks.identity.mockResolvedValue({ ownerId: owner.id });
+    const populated = {
+      ...document,
+      items: [{ id: 'anime-1', label: 'Frieren', rank: 'Watching' as const }],
+    };
+    mocks.saveOwner.mockResolvedValue({ ...owner, document: populated, revision: 4 });
+
+    await expect(
+      saveSeedTierlist({ ownerId: owner.id, revision: 3, document: populated }),
+    ).resolves.toMatchObject({ status: 'saved' });
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+    await mocks.after.mock.calls[0][0]();
+    expect(mocks.refreshGalleryPreview).toHaveBeenCalledExactlyOnceWith({
+      id: owner.id,
+      revision: 4,
+      document: populated,
+    });
+  });
+
   it('rejects a leaked seed and a previously issued anonymous write session', async () => {
     mocks.identity.mockResolvedValue(null);
     await expect(connectSeedTierlist('a'.repeat(64))).rejects.toMatchObject({

@@ -5,7 +5,7 @@ import { findGoogleAccount } from '@/app/_data/queries/google-account';
 import { defaultTierRanks } from '@/app/_lib/tier-ranks';
 import { tierlistDocumentSchema } from '@/app/_lib/tierlist-sync';
 import { getGooglePrincipal } from './google-session';
-import { connectAccountTierlist } from './tierlist';
+import { connectAccountTierlist, scheduleGalleryPreview } from './tierlist';
 import { hashTierlistSecret, readAnonymousTierlistOwner } from './tierlist-identity';
 
 export const readGoogleTierlist = async () => {
@@ -15,6 +15,7 @@ export const readGoogleTierlist = async () => {
   }
 
   let identity = await findGoogleAccount(principal.subject);
+  const isNewAccount = !identity;
   if (!identity) {
     const source = await readAnonymousTierlistOwner();
     identity = await createGoogleAccount({
@@ -34,6 +35,9 @@ export const readGoogleTierlist = async () => {
   }
 
   const remote = await connectAccountTierlist();
+  if (isNewAccount) {
+    scheduleGalleryPreview(remote);
+  }
 
   return {
     profileKey: hashTierlistSecret(`google-profile:${identity.ownerId}`),

@@ -131,7 +131,7 @@ it('keeps MAL generation, username and results alive while switching tabs and cl
   );
   fireEvent.click(screen.getByRole('tab', { name: 'MAL/AniList' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Public MAL username' }), {
-    target: { value: 'Abkenn' },
+    target: { value: 'admin' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Generate tierlist' }));
   expect(await screen.findByRole('progressbar', { name: 'Checking seasons' })).toHaveAttribute(
@@ -171,7 +171,7 @@ it('keeps MAL generation, username and results alive while switching tabs and cl
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save & import' }));
   expect(await screen.findByRole('button', { name: 'Use generated tierlist' })).toBeVisible();
-  expect(screen.getByRole('textbox', { name: 'Public MAL username' })).toHaveValue('Abkenn');
+  expect(screen.getByRole('textbox', { name: 'Public MAL username' })).toHaveValue('admin');
   expect(malGeneration).toHaveBeenCalledOnce();
   expect(onApply).not.toHaveBeenCalled();
 });

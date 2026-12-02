@@ -13,25 +13,25 @@ beforeEach(() => provider.list.mockReset());
 
 it('accepts page offsets beyond the former 5,000-entry cap', async () => {
   provider.list.mockResolvedValue([]);
-  expect(await loadMalListPage({ username: 'Abkenn', offset: 5400 })).toEqual({
+  expect(await loadMalListPage({ username: 'admin', offset: 5400 })).toEqual({
     ok: true,
     value: [],
   });
-  expect(provider.list).toHaveBeenCalledWith('Abkenn', 5400);
+  expect(provider.list).toHaveBeenCalledWith('admin', 5400);
 });
 
 it('recognizes real cross-realm errors with Error.isError while rejecting message-shaped objects', async () => {
   const error: unknown = runInNewContext('new Error("MAL profile is private.")');
   expect(error instanceof Error).toBe(false);
   provider.list.mockRejectedValueOnce(error);
-  expect(await loadMalListPage({ username: 'Abkenn', offset: 0 })).toMatchObject({
+  expect(await loadMalListPage({ username: 'admin', offset: 0 })).toMatchObject({
     ok: false,
     message: 'MAL profile is private.',
   });
   provider.list.mockRejectedValueOnce({
     message: 'MAL pretend error with private details',
   });
-  expect(await loadMalListPage({ username: 'Abkenn', offset: 0 })).toMatchObject({
+  expect(await loadMalListPage({ username: 'admin', offset: 0 })).toMatchObject({
     ok: false,
     message: 'Unable to load MAL data. The provider may be busy. Try again shortly.',
   });

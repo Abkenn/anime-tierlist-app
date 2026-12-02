@@ -2,7 +2,7 @@ import 'server-only';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after } from 'next/server';
 import { createTierlistOwner, saveTierlistOwner } from '@/app/_data/mutations/tierlist';
-import { refreshesLinkedGalleryPreview } from '@/app/_data/queries/community-owners';
+import { isGalleryOwnerEligible } from '@/app/_data/queries/community';
 import { findGoogleAccountByOwner } from '@/app/_data/queries/google-account';
 import { findOwnerById, findOwnerBySeedHash } from '@/app/_data/queries/tierlist';
 import {
@@ -18,7 +18,7 @@ import {
   requireTierlistOwner,
   TierlistAccessError,
 } from './tierlist-identity';
-import { refreshLinkedGalleryPreview } from './tierlist-share';
+import { refreshGalleryPreview } from './tierlist-share';
 
 const toRemote = (owner: { id: string; revision: number; document: unknown }): RemoteTierlist => ({
   ownerId: owner.id,
@@ -49,7 +49,11 @@ export const connectSeedTierlist = async (seed: string, document?: TierlistDocum
 
   await issueTierlistSession(owner.id);
 
-  return toRemote(owner);
+  const tierlist = toRemote(owner);
+  if (!existing) {
+    scheduleGalleryPreview(tierlist);
+  }
+  return tierlist;
 };
 
 export const connectAccountTierlist = async () => {
@@ -125,12 +129,9 @@ export const saveSeedTierlist = async (input: {
   });
 
   if (owner) {
-    if (refreshesLinkedGalleryPreview(owner.id)) {
-      after(async () => {
-        await refreshLinkedGalleryPreview(owner);
-      });
-    }
-    return { status: 'saved' as const, tierlist: toRemote(owner) };
+    const tierlist = toRemote(owner);
+    scheduleGalleryPreview(tierlist);
+    return { status: 'saved' as const, tierlist };
   }
 
   const latest = await findOwnerById(input.ownerId);
@@ -140,4 +141,18 @@ export const saveSeedTierlist = async (input: {
   }
 
   return { status: 'conflict' as const, tierlist: toRemote(latest) };
+};
+
+export const scheduleGalleryPreview = (tierlist: RemoteTierlist) => {
+  if (tierlist.document.items.length === 0 || !isGalleryOwnerEligible(tierlist.ownerId)) {
+    return;
+  }
+
+  after(async () => {
+    await refreshGalleryPreview({
+      id: tierlist.ownerId,
+      revision: tierlist.revision,
+      document: tierlist.document,
+    });
+  });
 };

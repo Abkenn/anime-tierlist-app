@@ -1,6 +1,11 @@
 import 'server-only';
 import { db } from '@/prisma/db';
-import { abkenGalleryOwner, galleryOwnerAliases, reportedFixtureOwners } from './community-owners';
+import {
+  adminGalleryAliases,
+  adminGalleryOwner,
+  galleryOwnerAliases,
+  reportedFixtureOwners,
+} from './community-owners';
 
 export const communityPageSize = 9;
 
@@ -21,7 +26,11 @@ const fixtureOwnerIds = [
   'df8ade11-31d8-4d76-aef9-08673f1eea2e',
   'e4f1eba2-0430-4335-a75f-98fd993802af',
   ...reportedFixtureOwners,
-].join(',');
+];
+
+export const isGalleryOwnerEligible = (ownerId: string) =>
+  !fixtureOwnerIds.includes(ownerId) &&
+  (ownerId === adminGalleryOwner || !adminGalleryAliases.has(ownerId));
 
 export const listCommunityBoards = (page: number) =>
   db.runtime().query(
@@ -40,8 +49,8 @@ export const listCommunityBoards = (page: number) =>
           LIMIT 1
         ) s ON true
         WHERE jsonb_array_length(o.document->'items') > 0
-          AND o.id <> ALL(string_to_array(${fixtureOwnerIds}, ','))
-          AND (aliases.value IS DISTINCT FROM ${abkenGalleryOwner} OR o.id = ${abkenGalleryOwner})
+          AND o.id <> ALL(string_to_array(${fixtureOwnerIds.join(',')}, ','))
+          AND (aliases.value IS DISTINCT FROM ${adminGalleryOwner} OR o.id = ${adminGalleryOwner})
       ), latest AS (
         SELECT DISTINCT ON ("galleryOwner") *
         FROM eligible
@@ -51,7 +60,7 @@ export const listCommunityBoards = (page: number) =>
         latest.fingerprint, latest."animeCount"
       FROM latest
       LEFT JOIN "TierlistGoogleAccount" a ON a."ownerId" = latest."galleryOwner"
-      ORDER BY (latest."galleryOwner" = ${abkenGalleryOwner}) DESC,
+      ORDER BY (latest."galleryOwner" = ${adminGalleryOwner}) DESC,
         (latest."animeCount" >= 5) DESC,
         (a."ownerId" IS NOT NULL) DESC,
         latest.revision DESC,

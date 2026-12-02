@@ -1,5 +1,5 @@
 // Confirmed gallery associations. These do not change account access or seed ownership.
-export const abkenGalleryOwner = '193e9f50-121f-4388-97bb-9720b6138932';
+export const adminGalleryOwner = '193e9f50-121f-4388-97bb-9720b6138932';
 
 const linkedOwners = [
   [
@@ -62,7 +62,7 @@ const linkedOwners = [
     '5be255db-2067-4501-a1e3-76426dd8dad9',
     'd162f8c6-9319-4e00-9683-2fc461d9c1e7',
     'bd9f451e-ecba-4179-b6de-50a280c40562',
-    abkenGalleryOwner,
+    adminGalleryOwner,
   ],
   [
     '32409f39-d52d-4333-b53e-11d6b2ed74d0',
@@ -77,8 +77,7 @@ export const galleryOwnerAliases = JSON.stringify(
   Object.fromEntries(linkedOwners.flatMap((ids) => ids.map((id) => [id, ids.at(-1)]))),
 );
 
-export const refreshesLinkedGalleryPreview = (ownerId: string) =>
-  ownerId === abkenGalleryOwner || linkedOwners.slice(1).some((ids) => ids.includes(ownerId));
+export const adminGalleryAliases = new Set(linkedOwners[0]);
 
 export const reportedFixtureOwners = [
   'a614bbd3-d53b-4488-93b0-826adfe1b3ca',

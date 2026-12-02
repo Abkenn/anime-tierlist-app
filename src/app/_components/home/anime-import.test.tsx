@@ -42,7 +42,7 @@ it('reviews generated results before applying and requires explicit replacement 
     />,
   );
   fireEvent.change(screen.getByRole('textbox', { name: 'Public MAL username' }), {
-    target: { value: 'Abkenn' },
+    target: { value: 'admin' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Generate tierlist' }));
   const apply = await screen.findByRole('button', {
@@ -64,7 +64,7 @@ it('reviews generated results before applying and requires explicit replacement 
     provider: 'mal',
     event: 'applied',
   });
-  expect(screen.getByRole('textbox', { name: 'Public MAL username' })).toHaveValue('Abkenn');
+  expect(screen.getByRole('textbox', { name: 'Public MAL username' })).toHaveValue('admin');
   expect(
     screen.queryByText(/episode-weighted|Equal scores sort|Oversized rows|excluded/u),
   ).not.toBeInTheDocument();

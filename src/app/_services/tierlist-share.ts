@@ -38,7 +38,7 @@ const previewFingerprint = (revision: number, document: TierlistDocument) => {
   return `v${revision}.${previewFormat}:${digest}`;
 };
 
-export const refreshLinkedGalleryPreview = async (owner: {
+export const refreshGalleryPreview = async (owner: {
   id: string;
   revision: number;
   document: unknown;
