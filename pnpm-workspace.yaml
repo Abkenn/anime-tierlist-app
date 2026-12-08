@@ -15,7 +15,12 @@ overrides:
   hono@<4.13.18: 4.13.18
   lodash@<=4.17.23: 4.18.1
   valibot@<=1.4.1: 1.4.2
-  glob@>=9.0.0 <=14.0.1: 14.0.2
-  minimatch@<11.0.1: 11.0.1
+  glob@<=14.0.5: 14.0.6
+  minimatch@<11.0.10: 11.0.10
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
+  ws@>=8.0.0 <8.23.0: 8.23.0
+  "@mapbox/node-pre-gyp@2.0.3>tar": 8.0.2
+patchedDependencies:
+  "@mapbox/node-pre-gyp@2.0.3": patches/node-pre-gyp-tar8.patch
 minimumReleaseAgeExclude:
   - orpc-stack@1.1.0
