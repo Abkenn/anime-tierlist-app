@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 import { config } from 'dotenv';
@@ -9,9 +10,11 @@ mkdirSync(temporaryDirectory, { recursive: true });
 process.env.TEMP = temporaryDirectory;
 process.env.TMP = temporaryDirectory;
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= 'E:/CodexData/playwright';
+process.env.TIERLIST_PLAYWRIGHT_RUN_ID ??= randomUUID();
 
 export default defineConfig({
   testDir: './e2e',
+  outputDir: `./test-results/${process.env.TIERLIST_PLAYWRIGHT_RUN_ID}`,
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 10_000 },
