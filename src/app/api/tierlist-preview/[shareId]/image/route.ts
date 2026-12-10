@@ -1,4 +1,5 @@
 import { tierlistShareVersion } from '@/app/_lib/tierlist-share-id';
+import { streamTierlistPng } from '@/app/_services/stream-tierlist-png';
 import { getTierlistPng } from '@/app/_services/tierlist-png-cache';
 
 export const maxDuration = 300;
@@ -10,6 +11,9 @@ export const GET = async (
   try {
     const { shareId } = await params;
     const query = new URL(request.url).searchParams;
+    if (query.has('progress')) {
+      return streamTierlistPng(shareId, request.signal);
+    }
     const thumbnail = query.has('thumbnail') && !query.has('download');
     const image = thumbnail
       ? await getTierlistPng(shareId, 'thumbnail')
@@ -26,6 +30,7 @@ export const GET = async (
       return new Response(new Uint8Array(image.png), {
         headers: {
           'Content-Type': 'image/png',
+          'Content-Length': String(image.png.byteLength),
           'Cache-Control': versionedThumbnail
             ? 'public, max-age=604800, s-maxage=2592000'
             : 'public, max-age=60',
@@ -43,7 +48,7 @@ export const GET = async (
     }
     const url = new URL(image.url);
     url.searchParams.set('v', tierlistShareVersion(image.fingerprint));
-    if (new URL(request.url).searchParams.has('download')) {
+    if (query.has('download')) {
       url.searchParams.set('download', '1');
     }
 
@@ -51,7 +56,8 @@ export const GET = async (
       status: 302,
       headers: { Location: url.href, 'Cache-Control': 'no-store' },
     });
-  } catch {
+  } catch (error) {
+    console.error('Unable to get tierlist PNG.', error);
     return new Response('Image is temporarily unavailable.', {
       status: 503,
       headers: { 'Retry-After': '10', 'Cache-Control': 'no-store' },

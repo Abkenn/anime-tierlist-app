@@ -28,6 +28,7 @@ import {
 import { copyPreviewPng } from '@/app/_services/preview-clipboard';
 import { adoptPreviewTemplate, type PreviewAccount } from '@/app/_services/preview-template';
 import { copyShareSeed } from '@/app/_services/tierlist-share.actions';
+import { PreviewPngDownload } from './preview-png-download';
 
 export const PreviewControls = ({
   id,
@@ -240,13 +241,7 @@ export const PreviewControls = ({
           {copyingPng ? 'Copying PNG...' : 'Copy PNG'}
         </button>
 
-        <a
-          href={`/api/tierlist-preview/${id}/image?download=1`}
-          download="tierlist.png"
-          className="inline-flex min-h-9 items-center underline underline-offset-4"
-        >
-          Download as PNG
-        </a>
+        <PreviewPngDownload key={id} id={id} />
       </form>
 
       {(error || message || copyError) && (

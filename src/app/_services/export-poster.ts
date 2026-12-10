@@ -28,7 +28,7 @@ for (const [address, prefix] of [
 
 const maxPosterBytes = 5 * 1024 * 1024;
 
-const readPublicPoster = async (source: string) => {
+const readPublicPoster = async (source: string, signal?: AbortSignal) => {
   if (source.startsWith('/curated/') || source.startsWith('/tier-samples/')) {
     const root = resolve('public');
     const path = resolve(root, `.${decodeURIComponent(source)}`);
@@ -36,7 +36,7 @@ const readPublicPoster = async (source: string) => {
       throw new Error('Invalid local poster path.');
     }
 
-    return readFile(path);
+    return readFile(path, { signal });
   }
 
   const url = new URL(source);
@@ -59,6 +59,7 @@ const readPublicPoster = async (source: string) => {
       url,
       {
         family: 4,
+        signal,
         lookup: (_hostname, _options, callback) => callback(null, address, 4),
       },
       (response) => {
@@ -87,18 +88,20 @@ const readPublicPoster = async (source: string) => {
   });
 };
 
-export const embedExportPoster = async (source: string) => {
-  const input = await readPublicPoster(source);
+export const embedExportPoster = async (
+  source: string,
+  { dense, signal }: { dense: boolean; signal?: AbortSignal },
+) => {
+  const input = await readPublicPoster(source, signal);
   // Decode before embedding so external SVG references cannot reach the renderer.
-  const png = await sharp(input, { limitInputPixels: 40_000_000 })
-    .resize({
-      width: 640,
-      height: 640,
-      fit: 'inside',
-      withoutEnlargement: true,
-    })
-    .png()
-    .toBuffer();
+  const image = sharp(input, { limitInputPixels: 40_000_000 });
+  const side = dense ? 320 : 640;
+  const jpeg = dense && !(await image.metadata()).hasAlpha;
+  image.resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true });
+  const bytes = await (jpeg ? image.jpeg({ quality: 86 }) : image.png()).toBuffer();
 
-  return `data:image/png;base64,${png.toString('base64')}`;
+  return {
+    bytes,
+    source: `data:image/${jpeg ? 'jpeg' : 'png'};base64,${bytes.toString('base64')}`,
+  };
 };
