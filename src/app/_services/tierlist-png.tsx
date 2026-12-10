@@ -2,6 +2,10 @@ import 'server-only';
 import { prerender } from 'react-dom/static';
 import sharp from 'sharp';
 import { PreviewBoardSurface } from '@/app/_components/sharing/preview-board-surface';
+import {
+  maxPreviewPngBytes,
+  type PreviewPngGenerationProgress,
+} from '@/app/_lib/preview-png-stream';
 import { usesAutomaticTitleColor } from '@/app/_lib/tier-item-title';
 import { exportCanvasSize, layoutExportBoard } from '@/app/_lib/tierlist-export-layout';
 import type { TierlistDocument } from '@/app/_lib/tierlist-sync';
@@ -13,6 +17,7 @@ import { renderExportTextPaths } from './export-text-paths';
 export const renderTierlistPng = async (
   sourceDocument: TierlistDocument,
   variant: 'export' | 'thumbnail' = 'export',
+  options?: { onProgress?: (progress: PreviewPngGenerationProgress) => void; signal?: AbortSignal },
 ) => {
   const document =
     variant === 'thumbnail' && sourceDocument.items.length > 300
@@ -26,6 +31,8 @@ export const renderTierlistPng = async (
         }
       : sourceDocument;
   const board = layoutExportBoard(document);
+  const dense = document.items.length > 300;
+  const { onProgress, signal } = options ?? {};
   const sources = [
     ...new Set(document.items.flatMap((item) => (item.image ? [item.image.src] : []))),
   ];
@@ -44,16 +51,22 @@ export const renderTierlistPng = async (
     });
   }
   let next = 0;
+  let completed = 0;
+  let lastReported = 0;
+  if (sources.length) {
+    onProgress?.({ stage: 'posters', completed, total: sources.length });
+  }
   const worker = async () => {
     while (next < sources.length) {
+      signal?.throwIfAborted();
       const source = sources[next++];
       try {
-        const poster = await embedExportPoster(source);
-        embedded.set(source, poster);
+        const poster = await embedExportPoster(source, { dense, signal });
+        embedded.set(source, poster.source);
         if (automaticSources.has(source)) {
           samples.set(
             source,
-            await sharp(Buffer.from(poster.split(',')[1], 'base64'))
+            await sharp(poster.bytes)
               .resize(titleSampleSize, titleSampleSize, { fit: 'fill' })
               .ensureAlpha()
               .raw()
@@ -64,9 +77,16 @@ export const renderTierlistPng = async (
         // Unavailable posters retain their labels, matching the client export fallback.
         embedded.set(source, '');
       }
+      completed += 1;
+      if (completed === sources.length || Date.now() - lastReported >= 400) {
+        lastReported = Date.now();
+        onProgress?.({ stage: 'posters', completed, total: sources.length });
+      }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(8, sources.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(dense ? 16 : 8, sources.length) }, worker));
+  signal?.throwIfAborted();
+  onProgress?.({ stage: 'encoding' });
   const printable: TierlistDocument = {
     ...document,
     items: document.items.map((item) => {
@@ -107,15 +127,20 @@ export const renderTierlistPng = async (
   const scale = variant === 'thumbnail' ? Math.min(1, 640 / output.width, 400 / output.height) : 1;
   let width = Math.max(1, Math.round(output.width * scale));
   let height = Math.max(1, Math.round(output.height * scale));
+  const raster = await sharp(input)
+    .resize(width, height)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   let png: Buffer;
   do {
-    png = await sharp(input)
+    signal?.throwIfAborted();
+    png = await sharp(raster.data, { raw: raster.info })
       .resize(width, height)
-      .png({ palette: true, quality: 90, effort: 7 })
+      .png({ palette: true, quality: 90, effort: dense ? 3 : 7 })
       .toBuffer();
     width = Math.max(1, Math.floor(width * 0.8));
     height = Math.max(1, Math.floor(height * 0.8));
-  } while (png.length > 2_500_000);
+  } while (png.length > maxPreviewPngBytes);
 
   return png;
 };

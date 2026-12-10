@@ -1,9 +1,10 @@
 import 'server-only';
 import { del, list, put } from '@vercel/blob';
+import { maxPreviewPngBytes } from '@/app/_lib/preview-png-stream';
 import { db } from '@/prisma/db';
 
 export const retainedPngLimit = 300;
-const maxStoredPngBytes = 2_500_000;
+const leaseDurationMs = 60_000n;
 
 type ExportIdentity = { shareId: string; fingerprint: string; token: string };
 
@@ -32,9 +33,9 @@ export const claimTierlistPng = async (input: ExportIdentity) =>
         shareId: input.shareId,
         lastUsedAt: now,
         leaseToken: input.token,
-        leaseUntil: now + 180_000n,
+        leaseUntil: now + leaseDurationMs,
       },
-      update: { leaseToken: input.token, leaseUntil: now + 180_000n },
+      update: { leaseToken: input.token, leaseUntil: now + leaseDurationMs },
       conflictOn: { shareId: input.shareId },
     });
     return { status: 'claimed' as const };
@@ -46,8 +47,14 @@ export const releaseTierlistPng = (input: ExportIdentity) =>
     leaseToken: input.token,
   }).update({ leaseToken: null, leaseUntil: null });
 
+export const renewTierlistPng = (input: ExportIdentity) =>
+  db.orm.public.TierlistPng.where({
+    shareId: input.shareId,
+    leaseToken: input.token,
+  }).update({ leaseUntil: BigInt(Date.now()) + leaseDurationMs });
+
 export const storeTierlistPng = async (input: ExportIdentity & { png: Buffer }) => {
-  if (input.png.length > maxStoredPngBytes) {
+  if (input.png.length > maxPreviewPngBytes) {
     throw new Error('PNG exceeds the storage limit.');
   }
 
@@ -125,8 +132,7 @@ export const storeTierlistPng = async (input: ExportIdentity & { png: Buffer }) 
         input.png,
         {
           access: 'public',
-          addRandomSuffix: false,
-          allowOverwrite: true,
+          addRandomSuffix: true,
           contentType: 'image/png',
           cacheControlMaxAge: 60,
         },
@@ -160,6 +166,9 @@ export const storeTierlistPng = async (input: ExportIdentity & { png: Buffer }) 
     throw error;
   }
 };
+
+export const clearMissingTierlistPng = (shareId: string, url: string) =>
+  db.orm.public.TierlistPng.where({ shareId, url }).update({ url: null, fingerprint: null });
 
 export const touchTierlistPng = async (shareId: string) => {
   const now = BigInt(Date.now());

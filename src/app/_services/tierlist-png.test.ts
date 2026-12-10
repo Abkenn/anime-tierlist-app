@@ -2,7 +2,9 @@
 
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
+import type { PreviewPngGenerationProgress } from '@/app/_lib/preview-png-stream';
 import { previewWatermark as mark } from '@/app/_lib/preview-watermark';
+import type { TierlistDocument } from '@/app/_lib/tierlist-sync';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
@@ -93,3 +95,35 @@ it('outlines rank and poster text without relying on SVG text or installed fonts
   expect(paths).not.toContain('<text');
   expect(paths).toContain('non-scaling-stroke');
 });
+
+it('encodes a dense tierlist and reports completed poster work', async () => {
+  const ranks = ['S', 'A', 'B', 'C', 'D', 'F', 'Watching', 'Dropped'] as const;
+  const document: TierlistDocument = {
+    version: 1,
+    imageMode: 'natural',
+    ranks: [...ranks],
+    items: Array.from({ length: 1100 }, (_, index) => ({
+      id: `anime-${index}`,
+      rank: ranks[index % ranks.length],
+      label: `Anime ${index}`,
+      image: {
+        src: index % 2 ? '/tier-samples/portrait.svg' : '/curated/steins-gate.png',
+        width: 200,
+        height: 300,
+        alt: 'Poster',
+      },
+    })),
+  };
+  const stages: PreviewPngGenerationProgress[] = [];
+  const png = await renderTierlistPng(document, 'export', {
+    onProgress: (progress) => stages.push(progress),
+  });
+  const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+
+  expect(data.byteLength).toBe(info.width * info.height * info.channels);
+  expect(info.width).toBeGreaterThan(1000);
+  expect(png.byteLength).toBeLessThanOrEqual(2_500_000);
+  expect(stages[0]).toEqual({ stage: 'posters', completed: 0, total: 2 });
+  expect(stages.at(-2)).toEqual({ stage: 'posters', completed: 2, total: 2 });
+  expect(stages.at(-1)).toEqual({ stage: 'encoding' });
+}, 30_000);
