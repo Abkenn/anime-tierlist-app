@@ -1,13 +1,18 @@
 import 'server-only';
-import { clearMissingTierlistPng } from '@/app/_data/mutations/tierlist-png';
 import {
-  maxPreviewPngBytes,
   type PreviewPngGenerationProgress,
   previewPngStreamType,
 } from '@/app/_lib/preview-png-stream';
 import { getTierlistPng } from './tierlist-png-cache';
 
-export const streamTierlistPng = (shareId: string, requestSignal: AbortSignal) => {
+export function* pngChunks(png: Uint8Array) {
+  const chunkSize = 64 * 1024;
+  for (let offset = 0; offset < png.byteLength; offset += chunkSize) {
+    yield png.subarray(offset, offset + chunkSize);
+  }
+}
+
+export const streamTierlistPng = (shareId: string, requestSignal: AbortSignal, legacy: boolean) => {
   const { readable, writable } = new TransformStream<Uint8Array>();
   const writer = writable.getWriter();
   const abort = new AbortController();
@@ -18,61 +23,38 @@ export const streamTierlistPng = (shareId: string, requestSignal: AbortSignal) =
   const onProgress = (progress: PreviewPngGenerationProgress) => {
     void send(progress).catch(() => abort.abort());
   };
-  const sendBytes = async (data: Uint8Array) => {
-    for (let offset = 0; offset < data.byteLength; offset += 64 * 1024) {
-      const chunk = data.subarray(offset, offset + 64 * 1024);
-      await send({ stage: 'chunk', data: Buffer.from(chunk).toString('base64') });
-    }
-  };
-  const openCachedPng = (url: string) => fetch(url, { signal, cache: 'no-store' });
 
   const run = async () => {
+    let sendingPng = false;
     try {
       await send({ stage: 'starting' });
-      let image = await getTierlistPng(shareId, 'export', { signal, onProgress });
-      let cached = image?.status === 'ready' ? await openCachedPng(image.url) : undefined;
-      if (image?.status === 'ready' && (cached?.status === 404 || cached?.status === 410)) {
-        await cached.body?.cancel();
-        await clearMissingTierlistPng(shareId.split('.')[0], image.url);
-        image = await getTierlistPng(shareId, 'export', { signal, onProgress });
-        cached = image?.status === 'ready' ? await openCachedPng(image.url) : undefined;
-      }
-
-      if (image?.status === 'generated') {
-        await send({ stage: 'download', total: image.png.byteLength });
-        await sendBytes(image.png);
-      } else if (
-        cached?.ok &&
-        cached.body &&
-        cached.headers.get('Content-Type')?.split(';')[0] === 'image/png'
-      ) {
-        const total = Number(cached.headers.get('Content-Length')) || undefined;
-        if (total && total > maxPreviewPngBytes) {
-          await cached.body.cancel();
-          throw new Error('Cached PNG exceeds the export size limit.');
-        }
-        await send({ stage: 'download', total });
-        let received = 0;
-        for await (const chunk of cached.body) {
-          received += chunk.byteLength;
-          if (received > maxPreviewPngBytes) {
-            throw new Error('Cached PNG exceeds the export size limit.');
-          }
-          await sendBytes(chunk);
-        }
-        if (total && received !== total) {
-          throw new Error('Cached PNG is incomplete.');
-        }
-      } else {
-        await cached?.body?.cancel();
+      const image = await getTierlistPng(shareId, legacy ? 'inline' : 'export', {
+        signal,
+        onProgress,
+      });
+      if (image?.status !== 'generated') {
         await send({ stage: 'error' });
         return;
       }
-      await send({ stage: 'done' });
+
+      // The final progress record gives the exact length of the PNG bytes that follow it.
+      await send({ stage: 'download', total: image.png.byteLength });
+      sendingPng = true;
+      for (const chunk of pngChunks(image.png)) {
+        signal.throwIfAborted();
+        await (legacy
+          ? send({ stage: 'chunk', data: Buffer.from(chunk).toString('base64') })
+          : writer.write(chunk));
+      }
+      if (legacy) {
+        await send({ stage: 'done' });
+      }
     } catch (error) {
       if (!signal.aborted) {
         console.error('Unable to stream tierlist PNG.', error);
-        await send({ stage: 'error' }).catch(() => abort.abort());
+        if (!sendingPng || legacy) {
+          await send({ stage: 'error' }).catch(() => abort.abort());
+        }
       }
     } finally {
       await writer.close().catch(() => abort.abort());
@@ -82,7 +64,7 @@ export const streamTierlistPng = (shareId: string, requestSignal: AbortSignal) =
 
   return new Response(readable, {
     headers: {
-      'Content-Type': `${previewPngStreamType}; charset=utf-8`,
+      'Content-Type': legacy ? 'application/x-ndjson; charset=utf-8' : previewPngStreamType,
       'Cache-Control': 'no-store, no-transform',
       'X-Content-Type-Options': 'nosniff',
     },

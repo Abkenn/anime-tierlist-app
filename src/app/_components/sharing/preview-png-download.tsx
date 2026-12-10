@@ -10,7 +10,6 @@ const pendingText = {
   waiting: 'Waiting for an existing export...',
   posters: 'Processing posters...',
   encoding: 'Encoding PNG...',
-  storing: 'Preparing download...',
   download: 'Downloading PNG...',
 } satisfies Record<PreviewPngProgress['stage'], string>;
 

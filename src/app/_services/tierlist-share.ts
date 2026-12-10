@@ -2,21 +2,19 @@ import { tierlistShareIdPattern, tierlistShareVersion } from '@/app/_lib/tierlis
 import 'server-only';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { cacheLife, cacheTag, revalidateTag, updateTag } from 'next/cache';
-import { after, connection } from 'next/server';
+import { connection } from 'next/server';
 import { createTierlistOwner } from '@/app/_data/mutations/tierlist';
 import { publishTierlistSnapshot } from '@/app/_data/mutations/tierlist-share';
 import { findGoogleAccountByOwner } from '@/app/_data/queries/google-account';
 import { findOwnerById } from '@/app/_data/queries/tierlist';
 import { findOwnerTierlistShare, findTierlistShare } from '@/app/_data/queries/tierlist-share';
 import { type TierlistDocument, tierlistDocumentSchema } from '@/app/_lib/tierlist-sync';
-import { env } from '@/env';
 import {
   hashTierlistSecret,
   limitSeedAccess,
   requireTierlistOwner,
   TierlistAccessError,
 } from './tierlist-identity';
-import { getTierlistPng } from './tierlist-png-cache';
 
 const publicDocument = (input: unknown): TierlistDocument => {
   const {
@@ -162,19 +160,7 @@ export const prepareTierlistShare = async (input: {
 export const publishTierlist = async (input: { ownerId: string; revision: number }) => {
   await limitSeedAccess();
   await requireTierlistOwner(input.ownerId);
-  const preview = await publishLatestTierlistPreview(input);
-
-  if (env.BLOB_READ_WRITE_TOKEN) {
-    after(async () => {
-      try {
-        await getTierlistPng(preview.id);
-      } catch (error) {
-        console.error('Unable to prepare the shared tierlist PNG.', error);
-      }
-    });
-  }
-
-  return preview;
+  return publishLatestTierlistPreview(input);
 };
 
 export const publishLatestTierlistPreview = async (input: {

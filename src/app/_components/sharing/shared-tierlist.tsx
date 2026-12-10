@@ -2,7 +2,6 @@ import { navigation } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense, ViewTransition } from 'react';
-import { touchTierlistPng } from '@/app/_data/mutations/tierlist-png';
 import { findOwnerById } from '@/app/_data/queries/tierlist';
 import { findTierlistShare } from '@/app/_data/queries/tierlist-share';
 import { layoutExportBoard } from '@/app/_lib/tierlist-export-layout';
@@ -17,7 +16,6 @@ import { PreviewImage } from './preview-image';
 const OwnerControls = async ({ id }: { id: string }) => {
   await navigation();
   await connection();
-  await touchTierlistPng(id.split('.')[0]);
   const [share, google, anonymous] = await Promise.all([
     findTierlistShare(id),
     getGoogleIdentity(),

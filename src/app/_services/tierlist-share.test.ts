@@ -1,11 +1,3 @@
-vi.mock('@/env', () => ({
-  env: {
-    get BLOB_READ_WRITE_TOKEN() {
-      return process.env.BLOB_READ_WRITE_TOKEN;
-    },
-  },
-}));
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -15,14 +7,10 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   publish: vi.fn(),
   share: vi.fn(),
-  png: vi.fn(),
   existing: vi.fn(),
-  storedPng: vi.fn(),
-  after: vi.fn<(callback: () => Promise<void>) => void>(),
 }));
 vi.mock('server-only', () => ({}));
-vi.mock('next/server', () => ({ connection: vi.fn(), after: mocks.after }));
-vi.mock('./tierlist-png-cache', () => ({ getTierlistPng: mocks.png }));
+vi.mock('next/server', () => ({ connection: vi.fn() }));
 vi.mock('next/cache', () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
@@ -48,7 +36,6 @@ vi.mock('@/app/_data/queries/google-account', () => ({
 vi.mock('@/app/_data/queries/tierlist-share', () => ({
   findTierlistShare: mocks.share,
   findOwnerTierlistShare: mocks.existing,
-  findStoredTierlistPng: mocks.storedPng,
 }));
 vi.mock('@/app/_data/mutations/tierlist', () => ({
   createTierlistOwner: mocks.create,
@@ -151,63 +138,31 @@ it('saves a project from a public link as an independent copy, never the source 
   expect(mocks.requireOwner).not.toHaveBeenCalled();
 });
 
-it('returns the published URL without waiting for PNG generation', async () => {
-  vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'test-token');
-  mocks.png.mockResolvedValue({ status: 'ready' });
-  try {
-    const published = await publishTierlist({ ownerId: 'owner', revision: 4 });
-    expect(published.id).toMatch(/^[A-Za-z0-9_-]{16}$/u);
-    expect(mocks.png).not.toHaveBeenCalled();
-    expect(mocks.after).toHaveBeenCalledOnce();
-    await mocks.after.mock.calls[0][0]();
-    expect(mocks.png).toHaveBeenCalledWith(published.id);
-  } finally {
-    vi.unstubAllEnvs();
-  }
-});
-
-it('recovers a ready revision across clients without publishing, invalidating or regenerating', async () => {
-  vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'test-token');
-  try {
-    mocks.png.mockResolvedValue({
-      status: 'ready',
-      url: 'https://example.com/ready.png',
-    });
-    const published = await publishTierlist({ ownerId: 'owner', revision: 4 });
-    const input = mocks.publish.mock.calls[0][0];
-    mocks.existing.mockResolvedValue(input);
-    mocks.share.mockResolvedValue(input);
-    mocks.storedPng.mockResolvedValue({
-      url: 'https://example.com/ready.png',
-      fingerprint: input.fingerprint,
-    });
-    vi.mocked((await import('next/cache')).updateTag).mockClear();
-    mocks.publish.mockClear();
-    mocks.png.mockClear();
-    expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
-    expect(await publishTierlist({ ownerId: 'owner', revision: 4 })).toEqual(published);
-    expect(mocks.publish).not.toHaveBeenCalled();
-    expect(mocks.png).not.toHaveBeenCalled();
-    expect((await import('next/cache')).updateTag).not.toHaveBeenCalled();
-    mocks.share.mockResolvedValueOnce(null);
-    expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
-    expect((await import('next/cache')).updateTag).toHaveBeenCalledWith(
-      `tierlist-share:${published.id}`,
-    );
-    expect(mocks.png).not.toHaveBeenCalled();
-    expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 3 })).toBeNull();
-    mocks.existing.mockResolvedValue({ ...input, fingerprint: 'old-version' });
-    expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toBeNull();
-    mocks.existing.mockResolvedValue(input);
-    mocks.storedPng.mockResolvedValue(null);
-    expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
-    mocks.requireOwner.mockRejectedValueOnce(new Error('Unauthorized'));
-    await expect(readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).rejects.toThrow(
-      'Unauthorized',
-    );
-  } finally {
-    vi.unstubAllEnvs();
-  }
+it('recovers a ready revision across clients without publishing or invalidating', async () => {
+  const published = await publishTierlist({ ownerId: 'owner', revision: 4 });
+  const input = mocks.publish.mock.calls[0][0];
+  mocks.existing.mockResolvedValue(input);
+  mocks.share.mockResolvedValue(input);
+  vi.mocked((await import('next/cache')).updateTag).mockClear();
+  mocks.publish.mockClear();
+  expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
+  expect(await publishTierlist({ ownerId: 'owner', revision: 4 })).toEqual(published);
+  expect(mocks.publish).not.toHaveBeenCalled();
+  expect((await import('next/cache')).updateTag).not.toHaveBeenCalled();
+  mocks.share.mockResolvedValueOnce(null);
+  expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
+  expect((await import('next/cache')).updateTag).toHaveBeenCalledWith(
+    `tierlist-share:${published.id}`,
+  );
+  expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 3 })).toBeNull();
+  mocks.existing.mockResolvedValue({ ...input, fingerprint: 'old-version' });
+  expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toBeNull();
+  mocks.existing.mockResolvedValue(input);
+  expect(await readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).toEqual(published);
+  mocks.requireOwner.mockRejectedValueOnce(new Error('Unauthorized'));
+  await expect(readExistingTierlistPreview({ ownerId: 'owner', revision: 4 })).rejects.toThrow(
+    'Unauthorized',
+  );
 });
 
 it('checks a missing cached publication again before returning not found', async () => {

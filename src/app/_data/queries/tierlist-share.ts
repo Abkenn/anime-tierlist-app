@@ -6,6 +6,3 @@ export const findTierlistShare = (id: string) =>
 
 export const findOwnerTierlistShare = (ownerId: string) =>
   db.orm.public.TierlistShare.where({ ownerId }).first();
-
-export const findStoredTierlistPng = (shareId: string) =>
-  db.orm.public.TierlistPng.where({ shareId }).first();

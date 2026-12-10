@@ -168,12 +168,16 @@ export const exportTitle = (box: ExportPoster, mode: TierlistDocument['imageMode
   };
 };
 
-export const exportCanvasSize = (width: number, height: number) => {
+export const exportCanvasSize = (
+  width: number,
+  height: number,
+  { maxSide = 16_384, maxPixels = 16_000_000 } = {},
+) => {
   const scale = Math.min(
     2,
-    16384 / width,
-    16384 / height,
-    Math.sqrt(16_000_000 / (width * height)),
+    maxSide / width,
+    maxSide / height,
+    Math.sqrt(maxPixels / (width * height)),
   );
 
   return {

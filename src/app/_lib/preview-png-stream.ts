@@ -1,21 +1,21 @@
 import { z } from 'zod';
 
-export const previewPngStreamType = 'application/x-ndjson';
-export const maxPreviewPngBytes = 2_500_000;
+export const previewPngStreamType = 'application/vnd.anime-tierlist.png-stream';
+// The full export is RGB and bounded to 36 megapixels.
+const maxPreviewPngBytes = 112_000_000;
 
 export type PreviewPngGenerationProgress =
-  | { stage: 'waiting' | 'encoding' | 'storing' }
+  | { stage: 'waiting' | 'encoding' }
   | { stage: 'posters'; completed: number; total: number };
 
 export type PreviewPngProgress =
   | PreviewPngGenerationProgress
   | { stage: 'starting' }
-  | { stage: 'download'; completed: number; total?: number };
+  | { stage: 'download'; completed: number; total: number };
 
 export const previewPngEventSchema = z.discriminatedUnion('stage', [
   z.object({ stage: z.literal('starting') }),
-  z.object({ stage: z.enum(['waiting', 'encoding', 'storing']) }),
-  z.object({ stage: z.literal('done') }),
+  z.object({ stage: z.enum(['waiting', 'encoding']) }),
   z.object({ stage: z.literal('error') }),
   z.object({
     stage: z.literal('posters'),
@@ -24,7 +24,6 @@ export const previewPngEventSchema = z.discriminatedUnion('stage', [
   }),
   z.object({
     stage: z.literal('download'),
-    total: z.int().positive().max(maxPreviewPngBytes).optional(),
+    total: z.int().positive().max(maxPreviewPngBytes),
   }),
-  z.object({ stage: z.literal('chunk'), data: z.string().max(87_384) }),
 ]);

@@ -51,10 +51,7 @@ it('keeps sharing separate from private backups and reuses prepared previews', a
   expect(publish).toHaveBeenCalledOnce();
   expect(preview).toHaveAttribute('href', 'https://example.com/abcd1234abcd1234');
   expect(preview).not.toHaveAttribute('target');
-  expect(screen.getByRole('link', { name: 'Download as PNG' })).toHaveAttribute(
-    'href',
-    '/api/tierlist-preview/abcd1234abcd1234/image?download=1',
-  );
+  expect(screen.getByRole('button', { name: 'Download as PNG' })).toBeEnabled();
   expect(downloads.png).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Close sharing' }));
   fireEvent.click(screen.getByRole('button', { name: /^Share$/ }));

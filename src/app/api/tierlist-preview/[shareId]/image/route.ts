@@ -1,5 +1,5 @@
 import { tierlistShareVersion } from '@/app/_lib/tierlist-share-id';
-import { streamTierlistPng } from '@/app/_services/stream-tierlist-png';
+import { pngChunks, streamTierlistPng } from '@/app/_services/stream-tierlist-png';
 import { getTierlistPng } from '@/app/_services/tierlist-png-cache';
 
 export const maxDuration = 300;
@@ -12,12 +12,14 @@ export const GET = async (
     const { shareId } = await params;
     const query = new URL(request.url).searchParams;
     if (query.has('progress')) {
-      return streamTierlistPng(shareId, request.signal);
+      return streamTierlistPng(shareId, request.signal, query.get('progress') !== '2');
     }
-    const thumbnail = query.has('thumbnail') && !query.has('download');
-    const image = thumbnail
-      ? await getTierlistPng(shareId, 'thumbnail')
-      : await getTierlistPng(shareId);
+    const download = query.has('download');
+    const thumbnail = query.has('thumbnail') && !download;
+    const inlineVariant = thumbnail ? 'thumbnail' : 'inline';
+    const image = await getTierlistPng(shareId, download ? 'export' : inlineVariant, {
+      signal: request.signal,
+    });
     if (!image) {
       return new Response('Tierlist not found.', { status: 404 });
     }
@@ -27,34 +29,32 @@ export const GET = async (
         'fingerprint' in image &&
         typeof image.fingerprint === 'string' &&
         query.get('v') === tierlistShareVersion(image.fingerprint);
-      return new Response(new Uint8Array(image.png), {
+      const inlineCache = versionedThumbnail
+        ? 'public, max-age=604800, s-maxage=2592000'
+        : 'public, max-age=60';
+      const chunks = pngChunks(image.png);
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          const chunk = chunks.next();
+          if (chunk.done) {
+            controller.close();
+            return;
+          }
+          controller.enqueue(chunk.value);
+        },
+      });
+      return new Response(body, {
         headers: {
           'Content-Type': 'image/png',
           'Content-Length': String(image.png.byteLength),
-          'Cache-Control': versionedThumbnail
-            ? 'public, max-age=604800, s-maxage=2592000'
-            : 'public, max-age=60',
-          'Content-Disposition': query.has('download')
-            ? 'attachment; filename="tierlist.png"'
-            : 'inline',
+          'Cache-Control': download ? 'no-store, no-transform' : inlineCache,
+          'Content-Disposition': download ? 'attachment; filename="tierlist.png"' : 'inline',
         },
       });
     }
-    if (image.status === 'pending') {
-      return new Response('Image is being prepared.', {
-        status: 503,
-        headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' },
-      });
-    }
-    const url = new URL(image.url);
-    url.searchParams.set('v', tierlistShareVersion(image.fingerprint));
-    if (query.has('download')) {
-      url.searchParams.set('download', '1');
-    }
-
-    return new Response(null, {
-      status: 302,
-      headers: { Location: url.href, 'Cache-Control': 'no-store' },
+    return new Response('Image is being prepared.', {
+      status: 503,
+      headers: { 'Retry-After': '3', 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Unable to get tierlist PNG.', error);

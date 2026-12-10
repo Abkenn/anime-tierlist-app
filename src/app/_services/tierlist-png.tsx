@@ -2,10 +2,7 @@ import 'server-only';
 import { prerender } from 'react-dom/static';
 import sharp from 'sharp';
 import { PreviewBoardSurface } from '@/app/_components/sharing/preview-board-surface';
-import {
-  maxPreviewPngBytes,
-  type PreviewPngGenerationProgress,
-} from '@/app/_lib/preview-png-stream';
+import type { PreviewPngGenerationProgress } from '@/app/_lib/preview-png-stream';
 import { usesAutomaticTitleColor } from '@/app/_lib/tier-item-title';
 import { exportCanvasSize, layoutExportBoard } from '@/app/_lib/tierlist-export-layout';
 import type { TierlistDocument } from '@/app/_lib/tierlist-sync';
@@ -16,7 +13,7 @@ import { renderExportTextPaths } from './export-text-paths';
 
 export const renderTierlistPng = async (
   sourceDocument: TierlistDocument,
-  variant: 'export' | 'thumbnail' = 'export',
+  variant: 'export' | 'inline' | 'thumbnail' = 'export',
   options?: { onProgress?: (progress: PreviewPngGenerationProgress) => void; signal?: AbortSignal },
 ) => {
   const document =
@@ -43,7 +40,7 @@ export const renderTierlistPng = async (
       item.title && usesAutomaticTitleColor(item.title) && item.image ? [item.image.src] : [],
     ),
   );
-  if (variant === 'export') {
+  if (variant !== 'thumbnail') {
     watermarkPosters({ ...board, mode: document.imageMode }).forEach(({ item }) => {
       if (item.image) {
         automaticSources.add(item.image.src);
@@ -112,18 +109,25 @@ export const renderTierlistPng = async (
   const markup = await new Response(prelude).text();
   const outlines = await renderExportTextPaths(
     printable,
-    variant === 'export' && boardWatermarkColor({ ...board, mode: document.imageMode }, samples),
+    variant !== 'thumbnail' && boardWatermarkColor({ ...board, mode: document.imageMode }, samples),
   );
   const withoutText = markup.replace(/<text\b[^>]*>[\s\S]*?<\/text>/gu, '');
   const end = withoutText.lastIndexOf('</svg>');
   const svg = `${withoutText.slice(0, end)}${outlines}</svg>`;
-  const output = exportCanvasSize(board.width, board.height);
+  const output =
+    variant === 'export'
+      ? exportCanvasSize(board.width, board.height, { maxSide: 32_760, maxPixels: 36_000_000 })
+      : exportCanvasSize(board.width, board.height);
 
   const input = Buffer.from(
     svg
       .replace(/(<svg[^>]*?)width="[^"]*"/u, `$1width="${output.width}"`)
       .replace(/(<svg[^>]*?)height="[^"]*"/u, `$1height="${output.height}"`),
   );
+  signal?.throwIfAborted();
+  if (variant === 'export') {
+    return sharp(input).flatten({ background: '#1c1c1c' }).png({ compressionLevel: 4 }).toBuffer();
+  }
   const scale = variant === 'thumbnail' ? Math.min(1, 640 / output.width, 400 / output.height) : 1;
   let width = Math.max(1, Math.round(output.width * scale));
   let height = Math.max(1, Math.round(output.height * scale));
@@ -140,7 +144,7 @@ export const renderTierlistPng = async (
       .toBuffer();
     width = Math.max(1, Math.floor(width * 0.8));
     height = Math.max(1, Math.floor(height * 0.8));
-  } while (png.length > maxPreviewPngBytes);
+  } while (png.length > 2_500_000);
 
   return png;
 };

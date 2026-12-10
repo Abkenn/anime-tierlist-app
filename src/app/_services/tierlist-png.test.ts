@@ -67,7 +67,7 @@ it('renders the exported board layout as a bounded PNG with local posters and ed
   const image = await sharp(png).metadata();
   expect(image.format).toBe('png');
   expect(image.height).toBe(640);
-  expect(png.length).toBeLessThanOrEqual(2_500_000);
+  expect(image.isPalette).toBe(false);
   expect(image.width).toBeGreaterThan(600);
 });
 
@@ -96,13 +96,13 @@ it('outlines rank and poster text without relying on SVG text or installed fonts
   expect(paths).toContain('non-scaling-stroke');
 });
 
-it('encodes a dense tierlist and reports completed poster work', async () => {
+it('exports 1,200 posters at higher resolution and full color', async () => {
   const ranks = ['S', 'A', 'B', 'C', 'D', 'F', 'Watching', 'Dropped'] as const;
   const document: TierlistDocument = {
     version: 1,
     imageMode: 'natural',
     ranks: [...ranks],
-    items: Array.from({ length: 1100 }, (_, index) => ({
+    items: Array.from({ length: 1200 }, (_, index) => ({
       id: `anime-${index}`,
       rank: ranks[index % ranks.length],
       label: `Anime ${index}`,
@@ -118,11 +118,14 @@ it('encodes a dense tierlist and reports completed poster work', async () => {
   const png = await renderTierlistPng(document, 'export', {
     onProgress: (progress) => stages.push(progress),
   });
+  const compact = await sharp(await renderTierlistPng(document, 'inline')).metadata();
+  const exportImage = await sharp(png).metadata();
   const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
 
   expect(data.byteLength).toBe(info.width * info.height * info.channels);
-  expect(info.width).toBeGreaterThan(1000);
-  expect(png.byteLength).toBeLessThanOrEqual(2_500_000);
+  expect(info.width * info.height).toBeGreaterThan(2 * compact.width * compact.height);
+  expect(png.byteLength).toBeGreaterThan(2_500_000);
+  expect(exportImage.isPalette).toBe(false);
   expect(stages[0]).toEqual({ stage: 'posters', completed: 0, total: 2 });
   expect(stages.at(-2)).toEqual({ stage: 'posters', completed: 2, total: 2 });
   expect(stages.at(-1)).toEqual({ stage: 'encoding' });

@@ -9,7 +9,6 @@ import { streamTierlistPng } from './stream-tierlist-png';
 import { getTierlistPng } from './tierlist-png-cache';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/app/_data/mutations/tierlist-png', () => ({ clearMissingTierlistPng: vi.fn() }));
 vi.mock('./tierlist-png-cache', () => ({ getTierlistPng: vi.fn() }));
 
 afterEach(() => {
@@ -18,20 +17,20 @@ afterEach(() => {
 });
 
 it('streams progress and hands off the original PNG bytes across chunk boundaries', async () => {
-  const png = await sharp(randomBytes(256 * 256 * 3), {
-    raw: { width: 256, height: 256, channels: 3 },
+  const png = await sharp(randomBytes(1600 * 1200 * 3), {
+    raw: { width: 1600, height: 1200, channels: 3 },
   })
     .png()
     .toBuffer();
   vi.mocked(getTierlistPng).mockImplementation(async (_id, _variant, options) => {
-    options?.onProgress({ stage: 'posters', completed: 900, total: 1100 });
-    options?.onProgress({ stage: 'encoding' });
+    options?.onProgress?.({ stage: 'posters', completed: 900, total: 1200 });
+    options?.onProgress?.({ stage: 'encoding' });
     return { status: 'generated', png };
   });
   vi.stubGlobal(
     'fetch',
     vi.fn((_url, { signal }: RequestInit) => {
-      const response = streamTierlistPng('share-id', signal ?? new AbortController().signal);
+      const response = streamTierlistPng('share-id', signal ?? new AbortController().signal, false);
       const body = response.body?.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
@@ -51,11 +50,12 @@ it('streams progress and hands off the original PNG bytes across chunk boundarie
   });
 
   expect(result.type).toBe('image/png');
-  expect(Buffer.from(await result.arrayBuffer())).toEqual(png);
-  expect(onProgress).toHaveBeenCalledWith({ stage: 'posters', completed: 900, total: 1100 });
-  expect(onProgress).toHaveBeenCalledWith({
+  expect(result.size).toBeGreaterThan(5_000_000);
+  expect(Buffer.from(await result.arrayBuffer()).equals(png)).toBe(true);
+  expect(onProgress).toHaveBeenCalledWith({ stage: 'posters', completed: 900, total: 1200 });
+  expect(onProgress).toHaveBeenLastCalledWith({
     stage: 'download',
-    completed: 64 * 1024,
+    completed: png.length,
     total: png.length,
   });
 });
@@ -65,19 +65,16 @@ it.each([
   [
     'an interrupted stream',
     () =>
-      new Response('{"stage":"download","total":10}\n{"stage":"chunk","data":"AAAA"}\n', {
+      new Response('{"stage":"download","total":10}\nabc', {
         headers: { 'Content-Type': previewPngStreamType },
       }),
   ],
   [
     'a completed stream with invalid PNG bytes',
     () =>
-      new Response(
-        '{"stage":"download","total":3}\n{"stage":"chunk","data":"AAAA"}\n{"stage":"done"}\n',
-        {
-          headers: { 'Content-Type': previewPngStreamType },
-        },
-      ),
+      new Response('{"stage":"download","total":3}\nabc', {
+        headers: { 'Content-Type': previewPngStreamType },
+      }),
   ],
 ])('rejects %s before it reaches the download control', async (_label, response) => {
   vi.stubGlobal(

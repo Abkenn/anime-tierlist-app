@@ -1,6 +1,5 @@
 import { setTimeout } from 'node:timers/promises';
 import { tierlistShareIdPattern } from '@/app/_lib/tierlist-share-id';
-import { env } from '@/env';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { cacheLife, cacheTag } from 'next/cache';
@@ -9,7 +8,6 @@ import {
   claimTierlistPng,
   releaseTierlistPng,
   renewTierlistPng,
-  storeTierlistPng,
 } from '@/app/_data/mutations/tierlist-png';
 import { findTierlistShare } from '@/app/_data/queries/tierlist-share';
 import type { PreviewPngGenerationProgress } from '@/app/_lib/preview-png-stream';
@@ -37,8 +35,8 @@ const renderCachedThumbnail = async (id: string, fingerprint: string, document: 
 
 export const getTierlistPng = async (
   slug: string,
-  variant: 'export' | 'thumbnail' = 'export',
-  options?: { onProgress: (progress: PreviewPngGenerationProgress) => void; signal: AbortSignal },
+  variant: 'export' | 'inline' | 'thumbnail',
+  options?: { onProgress?: (progress: PreviewPngGenerationProgress) => void; signal: AbortSignal },
 ) => {
   if (!tierlistShareIdPattern.test(slug)) {
     return null;
@@ -61,7 +59,7 @@ export const getTierlistPng = async (
   const generate = async () => {
     options?.signal.throwIfAborted();
     const allowed = await consumeTierlistRateLimit({
-      id: `tierlist-png:${id}`,
+      id: `tierlist-${variant === 'export' ? 'png' : 'inline-png'}:${id}`,
       limit: 12,
       windowMs: 3_600_000,
     });
@@ -70,33 +68,25 @@ export const getTierlistPng = async (
     }
 
     const document = tierlistDocumentSchema.parse(share.document);
-    return renderTierlistPng(document, 'export', options);
+    return renderTierlistPng(document, variant, options);
   };
-  if (!env.BLOB_READ_WRITE_TOKEN) {
+  if (variant === 'inline') {
     return { status: 'generated' as const, png: await generate() };
   }
   const identity = {
     shareId: id,
-    fingerprint: share.fingerprint,
     token: randomUUID(),
   };
   let claim = await claimTierlistPng(identity);
   const deadline = Date.now() + 120_000;
-  if (claim.status === 'busy') {
-    options?.onProgress({ stage: 'waiting' });
+  if (!claim) {
+    options?.onProgress?.({ stage: 'waiting' });
   }
-  while (claim.status === 'busy' && Date.now() < deadline) {
+  while (!claim && Date.now() < deadline) {
     await setTimeout(2000, undefined, { signal: options?.signal });
     claim = await claimTierlistPng(identity);
   }
-  if (claim.status === 'ready') {
-    return {
-      status: 'ready' as const,
-      url: claim.url,
-      fingerprint: share.fingerprint,
-    };
-  }
-  if (claim.status === 'busy') {
+  if (!claim) {
     return { status: 'pending' as const };
   }
 
@@ -114,15 +104,6 @@ export const getTierlistPng = async (
       await renewal;
     });
     options?.signal.throwIfAborted();
-    options?.onProgress({ stage: 'storing' });
-    try {
-      const url = await storeTierlistPng({ ...identity, png });
-      if (!options) {
-        return { status: 'ready' as const, url, fingerprint: share.fingerprint };
-      }
-    } catch (error) {
-      console.error('Unable to cache tierlist PNG.', error);
-    }
     return { status: 'generated' as const, png };
   } finally {
     await releaseTierlistPng(identity).catch((error: unknown) => {

@@ -16,6 +16,7 @@ import { sharePreviewMachine } from '@/app/_lib/share-preview-machine';
 import { createSharingCache } from '@/app/_lib/sharing-cache';
 import { previewLeaveEvent } from '@/app/_lib/tierlist-share-id';
 import type { TierlistDocument } from '@/app/_lib/tierlist-sync';
+import { PreviewPngDownload } from './preview-png-download';
 
 export type SaveShareProps = {
   document?: TierlistDocument;
@@ -190,13 +191,10 @@ export const SharePanel = ({
                 className="mt-4 flex flex-wrap gap-4 border-t border-divider pt-3"
               >
                 {publishedUrl ? (
-                  <a
-                    href={`/api/tierlist-preview/${new URL(publishedUrl).pathname.slice(1)}/image?download=1`}
-                    download="tierlist.png"
-                    className="inline-flex min-h-9 items-center underline underline-offset-4"
-                  >
-                    Download as PNG
-                  </a>
+                  <PreviewPngDownload
+                    key={publishedUrl}
+                    id={new URL(publishedUrl).pathname.slice(1)}
+                  />
                 ) : (
                   <FormSubmitButton
                     name="format"

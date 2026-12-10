@@ -1,18 +1,9 @@
-vi.mock('@/env', () => ({
-  env: {
-    get BLOB_READ_WRITE_TOKEN() {
-      return process.env.BLOB_READ_WRITE_TOKEN;
-    },
-  },
-}));
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   claim: vi.fn(),
   release: vi.fn(),
   renew: vi.fn(),
-  store: vi.fn(),
   share: vi.fn(),
   render: vi.fn(),
 }));
@@ -21,7 +12,6 @@ vi.mock('@/app/_data/mutations/tierlist-png', () => ({
   claimTierlistPng: mocks.claim,
   releaseTierlistPng: mocks.release,
   renewTierlistPng: mocks.renew,
-  storeTierlistPng: mocks.store,
 }));
 vi.mock('@/app/_data/queries/tierlist-share', () => ({
   findTierlistShare: mocks.share,
@@ -36,7 +26,7 @@ import { getTierlistPng } from './tierlist-png-cache';
 const id = 'a'.repeat(16);
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'test-token');
+  mocks.claim.mockResolvedValue(true);
   mocks.release.mockResolvedValue(undefined);
   mocks.share.mockResolvedValue({
     id,
@@ -44,27 +34,18 @@ beforeEach(() => {
     document: { version: 1, imageMode: 'natural', ranks: ['S'], items: [] },
   });
 });
-it('reuses an unchanged PNG without fetching posters or uploading again', async () => {
-  mocks.claim.mockResolvedValue({
-    status: 'ready',
-    url: 'https://example.com/cached.png',
-  });
-  expect(await getTierlistPng(id)).toEqual({
-    status: 'ready',
-    url: 'https://example.com/cached.png',
-    fingerprint: 'version',
-  });
-  expect(mocks.render).not.toHaveBeenCalled();
-  expect(mocks.store).not.toHaveBeenCalled();
-});
-it('returns the generated PNG and releases the lease when storage fails', async () => {
-  mocks.claim.mockResolvedValue({ status: 'claimed' });
+it('generates the full PNG on demand and releases the lease', async () => {
   mocks.render.mockResolvedValue(Buffer.from('png'));
-  mocks.store.mockRejectedValue(new Error('Storage unavailable'));
-  await expect(getTierlistPng(id)).resolves.toEqual({
+  await expect(getTierlistPng(id, 'export')).resolves.toEqual({
     status: 'generated',
     png: Buffer.from('png'),
   });
   expect(mocks.render).toHaveBeenCalledOnce();
+  expect(mocks.release).toHaveBeenCalledOnce();
+});
+
+it('releases the lease after a failed render so the next request can retry', async () => {
+  mocks.render.mockRejectedValue(new Error('Unable to render'));
+  await expect(getTierlistPng(id, 'export')).rejects.toThrow('Unable to render');
   expect(mocks.release).toHaveBeenCalledOnce();
 });
