@@ -169,7 +169,7 @@ overrides:
   lodash@<=4.17.23: 4.18.1
   valibot@<=1.4.1: 1.4.2
   glob@<=14.0.5: 14.0.6
-  minimatch@<11.0.10: 11.0.10
+  minimatch@<11.0.10: 11.0.25
   cross-spawn@>=7.0.0 <7.1.1: 7.1.1
   ws@>=8.0.0 <8.23.0: 8.23.0
   '@mapbox/node-pre-gyp@2.0.3>tar': 8.2.2
@@ -1785,8 +1785,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@isaacs/nonrecursive-glob-match@1.1.9':
-    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
 
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0':
     resolution: {integrity: sha512-qvsTEwEFefhdirGOPnu9Wp6ChfIwy2dBCRuETU3uE+4cC+PFoxMSiiEhxk4lOluA34eARHA0OxqsEUYDqRMgeQ==}
@@ -4829,8 +4829,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@11.0.10:
-    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+  minimatch@11.0.25:
+    resolution: {integrity: sha512-Oru0C4Ixg+f5WOkcNlaA3a3ZSsLFuCcAlQ0WLA38XtPK55REJF5HwH2nU/c2uCwdDf4vpzrXsYQ/Bx4oigVlVA==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -7543,7 +7543,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.5
 
-  '@isaacs/nonrecursive-glob-match@1.1.9': {}
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0(typescript@7.1.0-beta)(vite@8.3.7(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
@@ -8759,7 +8759,7 @@ snapshots:
 
   '@ts-morph/common@0.29.1':
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.25
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
 
@@ -9886,13 +9886,13 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.25
       minipass: 7.1.3
       path-scurry: 3.0.3
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.25
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -9924,7 +9924,7 @@ snapshots:
       cosmiconfig: 8.3.6(typescript@7.1.0-beta)
       graphql: 16.15.0
       jiti: 2.7.0
-      minimatch: 11.0.10
+      minimatch: 11.0.25
       string-env-interpolation: 1.0.1
       tslib: 2.9.1
     transitivePeerDependencies:
@@ -10342,9 +10342,9 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@11.0.10:
+  minimatch@11.0.25:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.9
+      '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
 
   minimist@1.2.8: {}
